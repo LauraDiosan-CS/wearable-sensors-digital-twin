@@ -1,0 +1,33 @@
+\section{Arrhythmia Detection and Physiological Prediction agents}
+\label{section:agentDetection}
+
+\paragraph{Arrhythmia Detection.} On every usable window, the agent reads the cleaned beats, their RR intervals and, once the twin is calibrated, the twin's deviation score. It writes a label and the four class probabilities for every beat, and alerts for ventricular events. Its policy:
+\begin{itemize}
+	\item \emph{Which model.} Two gradient-boosted tree models from Section~\ref{section:detection}, both trained on the training patients: one on the 47 timing and shape features, used during the first five minutes while the twin is not calibrated, and one with the twin's deviation score as a 48th feature, used afterwards. Q beats are left out of training, so the probabilities are those of N, S, V and F.
+	\item \emph{When to abstain.} If the highest probability of a beat is below $\tau = 0.8$, the beat is labelled ``?'' instead of guessed (Section~\ref{section:abstention}). The share of ``?'' beats appears in the clinical report.
+	\item \emph{Which events to report.} Within each window, a run of three or more V beats raises an urgent alert, a couplet (two V beats) or bigeminy (N and V alternating at least twice) a review alert, and isolated V beats an information alert.
+\end{itemize}
+Every window adds one decision to the log, for example \emph{``12 beats (N 11, V 1) with the twin model; 0 below TAU 0.8, labelled ?''}, and every alert adds another. The labels also feed back into the system: the Twin Calibration agent learns only from beats labelled N with a probability of at least 0.9.
+
+\paragraph{Physiological Prediction.} The agent keeps the patient's last 20 RR intervals across windows. After a gap, such as a rejected window, it starts the history again, so a forecast never joins beats that are not consecutive. With 20 intervals, the autoregressive model of Section~\ref{section:forecast}, trained on the training patients to predict the mean RR interval of the next minute, gives the forecast heart rate. On the test patients this forecast is off by 2.9~bpm on average, against 3.1~bpm for simply repeating the heart rate of the last 10 beats. A forecast below 50 or above 100~bpm raises an urgent alert, at most once every five minutes.
+
+\begin{table}[H]
+\caption{Policy constants of the two agents, named at the top of each agent's file.}
+\label{tab:agentConstants}
+\centering
+\small
+\setstretch{1.1}
+\begin{tabular}{@{}llr@{}}
+\toprule
+\textbf{Agent} & \textbf{Constant} & \textbf{Value} \\
+\midrule
+Detection & abstain below this top probability ($\tau$) & 0.8 \\
+ & V beats in a row that make a run & 3 \\
+ & N--V cycles that make bigeminy & 2 \\
+Prediction & RR intervals used for a forecast & 20 \\
+ & forecast horizon & 60~s \\
+ & heart-rate alert below / above & 50 / 100~bpm \\
+ & minimum time between heart-rate alerts & 300~s \\
+\bottomrule
+\end{tabular}
+\end{table}
