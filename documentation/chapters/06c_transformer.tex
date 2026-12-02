@@ -1,0 +1,31 @@
+\section{A Transformer for heart-rate forecasting}
+\label{section:transformer}
+
+The autoregressive model of Section~\ref{section:forecast} is linear. We tested whether a small Transformer encoder, a model built for sequences, forecasts the RR intervals better.
+
+\paragraph{Experiment.} Same windows, targets and patients as in Section~\ref{section:forecast}: from the last 20 RR intervals, predict the next interval and the mean of the next 10. Each interval is one token, embedded into 32 dimensions with a learned position; two encoder layers with four attention heads follow, and the output of the last token predicts both targets, relative to the window's mean as in the autoregressive model (17\,858 parameters). It is trained with the same squared error as the ridge model, with Adam (learning rate 0.001, batches of 256), on 18 of the 22 training patients; the other four choose when to stop (at most 30 epochs, stopping after 4 epochs without improvement). The test patients are used only for the final numbers. We trained it with three random seeds (Table~\ref{tab:transformer}, Figure~\ref{fig:transformer}).
+
+\begin{table}[H]
+\caption{Mean absolute error of RR forecasts on the test patients (milliseconds; lower is better). Transformer: mean $\pm$ standard deviation over three seeds.}
+\label{tab:transformer}
+\centering
+\small
+\setstretch{1.1}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Target} & \textbf{Persistence} & \textbf{Autoregressive} & \textbf{Transformer} \\
+\midrule
+Next RR interval & 113.0 & 87.4 & \textbf{85.6} ($\pm$ 1.1) \\
+Mean of the next 10 RR intervals & 37.5 & \textbf{35.5} & 35.9 ($\pm$ 0.3) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\textwidth]{Fig/s6_forecast_transformer.pdf}
+\caption{Forecast error on the test patients. The error bar shows the spread of the Transformer over three seeds.}
+\label{fig:transformer}
+\end{figure}
+
+\paragraph{Results.} The Transformer matches the autoregressive model but does not clearly beat it: 2\% lower error for the next interval, about the spread between seeds, and slightly higher error for the 10-beat mean. Twenty intervals of a single series seem to hold little that a linear model misses. The Physiological Prediction agent therefore keeps the autoregressive model, which is simpler, has no seed variance and has interpretable weights.
