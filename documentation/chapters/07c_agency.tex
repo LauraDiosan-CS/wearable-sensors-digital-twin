@@ -1,0 +1,25 @@
+\section{Agency}
+\label{section:agency}
+
+Each agent decides some things alone, within named thresholds, and none of them acts on the patient or contacts anyone: the only output of the system is a report for a clinician (Table~\ref{tab:agency}).
+
+\begin{table}[H]
+\caption{What each agent decides on its own, and what is left to the clinician.}
+\label{tab:agency}
+\centering
+\small
+\setstretch{1.1}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Agent} & \textbf{Decides alone} & \textbf{Left to the clinician} \\
+\midrule
+Signal Monitoring & whether a window is usable and how to clean it & reading the share of rejected signal; at least 20\% sends the report to review \\
+Twin Calibration & when to refit the patient's twin & whether a change of the normal beat matters clinically (a review alert) \\
+Arrhythmia Detection & the label of each beat, when to abstain, which events to report & every diagnosis; the beats labelled ``?'' \\
+Physiological Prediction & the heart-rate forecast and when it needs an alert & any treatment \\
+Clinical Recommendation & the priority of the report and its reasons & what to do about the report \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The agents also limit each other: a window that Signal Monitoring rejects is skipped by the three agents in the middle, and the twin learns only from beats that Arrhythmia Detection labelled normal with a probability of at least 0.9.

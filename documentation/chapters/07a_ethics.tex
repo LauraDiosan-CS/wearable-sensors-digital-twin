@@ -1,0 +1,10 @@
+\section{Ethics}
+\label{section:ethics}
+
+\paragraph{Data.} All experiments use public, de-identified recordings: the MIT-BIH Arrhythmia Database (48 recordings of 47 people, made between 1975 and 1979) and the MIT-BIH Noise Stress Test Database. We collected no data and process no personal information beyond what these databases contain.
+
+\paragraph{Purpose and limits.} The system supports a clinician; it does not diagnose and does not act on the patient. Its report states a priority and the reasons for it, and the clinician decides what to do. It has not been validated clinically, and MIT-BIH is a hospital Holter database, not wearable data.
+
+\paragraph{Two kinds of harm.} A missed arrhythmia can falsely reassure; a false alarm costs the clinician's attention and, when frequent, makes alarms easy to ignore. The design trades these off explicitly: the detector labels a beat ``?'' instead of guessing when it is unsure (Section~\ref{section:abstention}), and alerts are graded so that only runs of ventricular beats and strongly abnormal heart rates are urgent. The weakest point is supraventricular beats, which the system finds poorly (F1 0.21 on the test patients, Section~\ref{section:fairness}); a report without supraventricular findings must not be read as proof that there were none.
+
+\paragraph{Language model.} The optional summary is written by a language model running locally, so no recording leaves the machine. It may only restate the report: a summary that misses the priority or contains a number that is not in the report is dropped, and the facts are always shown below it.

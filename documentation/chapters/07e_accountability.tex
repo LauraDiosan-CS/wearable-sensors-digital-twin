@@ -1,0 +1,8 @@
+\section{Accountability}
+\label{section:accountability}
+
+\paragraph{Who answers.} The clinician answers for clinical decisions; the report is a recommendation and says why it has its priority. The team answers for how the system behaves and for documenting its limits, including the weak detection of supraventricular beats.
+
+\paragraph{What the record shows.} For every patient the system keeps the decision log (time, agent, action and reason of every decision), the alerts and the report with its reasons. The interface shows, for any 10-second window, what each agent decided and why, every beat with its label, probability and deviation score, and how the signal was cleaned. The models are trained by scripts from a fixed split of the patients, and the code is versioned, so a result can be reproduced.
+
+\paragraph{How to contest it.} Because every alert and every priority has a logged reason, a disputed report can be traced to the agent and the window that caused it, and the beats behind it can be inspected. Feeding a clinician's correction back into the system, for example relabelling beats so that the twin learns from them, is planned but not built.

@@ -1,0 +1,11 @@
+\section{Architecture}
+\label{section:governanceArchitecture}
+
+The permissions in Section~\ref{section:agency} need only a few components:
+\begin{itemize}
+	\item \emph{Orchestration}: a fixed order, one pass per 10-second window. There is no planner that could call an agent the design does not foresee.
+	\item \emph{Memory}: the shared patient state, which holds the current window and the results of the previous one, and each agent's private memory, such as the twin's parameters, the recent RR intervals or the drift sum.
+	\item \emph{Tools}: none outside the system. Each agent uses its own model (boosted trees, ridge regression, the autoencoder, the McSharry fit); the optional language model only rewrites the finished report.
+	\item \emph{Retrieval}: none. Every decision is made from the recording itself.
+	\item \emph{Checks}: thresholds are named constants chosen on the training patients (except the abstention threshold, Section~\ref{section:abstention}); every agent has tests that need no data; the language model's summary is checked against the report's numbers; and every decision is logged.
+\end{itemize}

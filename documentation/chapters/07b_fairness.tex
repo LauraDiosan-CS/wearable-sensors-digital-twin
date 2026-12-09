@@ -1,0 +1,27 @@
+\section{Fairness}
+\label{section:fairness}
+
+The MIT-BIH headers give the age and sex of the patients, for 19 of the 21 test patients in the case of age (median 69 years, range 24 to 89). Nothing else is known about them: no ethnicity, no body size, no other diseases in a form we could use. We ran the complete system on every test patient and compared men with women and patients under 65 with older ones (Table~\ref{tab:fairness}).
+
+\begin{table}[H]
+\caption{The complete system on the test patients, by group. ``Not labelled'' counts beats labelled ``?'' and beats in rejected windows.}
+\label{tab:fairness}
+\centering
+\small
+\setstretch{1.1}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Group} & \textbf{Patients} & \textbf{Beats} & \textbf{F1 V} & \textbf{F1 S} & \textbf{\shortstack{Normal beats\\labelled normal}} & \textbf{\shortstack{Not\\labelled}} \\
+\midrule
+all & 21 & 47\,534 & 0.945 & 0.219 & 98.6\% & 1.6\% \\
+men & 10 & 24\,296 & 0.958 & 0.545 & 99.3\% & 1.2\% \\
+women & 11 & 23\,238 & 0.867 & 0.180 & 97.9\% & 2.0\% \\
+under 65 & 9 & 22\,113 & 0.956 & 0.621 & 99.5\% & 1.0\% \\
+65 or older & 10 & 21\,187 & 0.925 & 0.177 & 97.5\% & 2.3\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Results.} The differences between groups come from single recordings rather than from sex or age. The lower ventricular F1 of women and of older patients is record 231, a 72-year-old woman whose normal beats mostly have a right bundle branch block: 74 of them are labelled V, against 2 true V beats; without this record the ventricular F1 is 0.954 for women and 0.963 for patients of 65 or older. The lower supraventricular F1 of the same groups is record 232, a 76-year-old woman who alone holds 1381 of the 1781 supraventricular beats, most of which are labelled normal. The spread between patients is larger than between groups: the ventricular recall of patients with at least ten ventricular beats ranges from 0.32 (record 105, the noisiest recording) to 0.99 (record 221).
+
+\paragraph{Limits.} With ten patients per group these numbers can neither show nor rule out a bias. The recordings are old (1975--1979), come from one hospital, mostly from older adults, and use one lead of a Holter device. A real fairness check needs a larger, more varied wearable dataset with the demographic information to go with it.
