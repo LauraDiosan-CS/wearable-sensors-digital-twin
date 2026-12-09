@@ -35,20 +35,29 @@ def test_waits_for_20_intervals_then_forecasts() -> None:
     assert not state.alerts
 
 
-def test_fast_heart_rate_raises_one_urgent_alert_per_cooldown() -> None:
+def test_fast_heart_rate_raises_one_review_alert_per_cooldown() -> None:
     agent, state = PredictionAgent(model=SameAsAverage()), PatientState(0)
     for k in range(4):
-        run(agent, state, 10 * k, 0.5)  # 120 bpm
+        run(agent, state, 10 * k, 0.5)  # 120 bpm: above 100 but below the urgent limit of 130
     assert state.forecast is not None and state.forecast["alert"]
-    assert [a["level"] for a in state.alerts] == ["urgent"]  # later windows fall inside the cooldown
+    assert [a["level"] for a in state.alerts] == ["review"]  # later windows fall inside the cooldown
     assert "above 100" in state.alerts[0]["text"]
+
+
+def test_very_fast_heart_rate_is_urgent() -> None:
+    agent, state = PredictionAgent(model=SameAsAverage()), PatientState(0)
+    for k in range(3):
+        run(agent, state, 10 * k, 0.4)  # 150 bpm
+    assert [a["level"] for a in state.alerts] == ["urgent"]
+    assert "above 130" in state.alerts[0]["text"]
 
 
 def test_slow_heart_rate_alert() -> None:
     agent, state = PredictionAgent(model=SameAsAverage()), PatientState(0)
     for k in range(4):
         run(agent, state, 10 * k, 1.5)  # 40 bpm: 6 beats per window, so 20 intervals after 4 windows
-    assert state.alerts and "below 50" in state.alerts[0]["text"]
+    assert [a["level"] for a in state.alerts] == ["review"]  # 40 bpm is not below the urgent limit of 40
+    assert "below 50" in state.alerts[0]["text"]
 
 
 def test_a_gap_clears_the_history() -> None:

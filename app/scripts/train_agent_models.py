@@ -1,8 +1,9 @@
 """Train the models the Detection and Prediction agents load, on the DS1 (training) patients only.
 
 - detection.joblib: two gradient-boosted tree models on N, S, V and F beats (Q is left out, so the
-  probabilities have exactly the contract's four columns): "plain" (5 RR + 42 shape features) and "twin"
-  (the same plus the log of the twin's deviation score, trained on beats after the 5-minute calibration).
+  probabilities have exactly the contract's four columns): "plain" (53 features, each beat compared with the
+  same patient's recent beats, see cardiactwin/beat_context.py) and "twin" (the same plus the log of the
+  twin's deviation score, trained on beats after the 5-minute calibration).
 - prediction.joblib: a ridge autoregressive model that predicts the mean RR interval of the next minute
   from the last 20 RR intervals.
 Both are checked on the DS2 (test) patients; the numbers go to outputs/agent_models.json.
@@ -17,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import joblib  # noqa: E402
 import numpy as np  # noqa: E402
 
-from cardiactwin import classify as cl, data, forecast as fc, twin  # noqa: E402
+from cardiactwin import beat_context as bc, classify as cl, data, forecast as fc, twin  # noqa: E402
 from cardiactwin.agents import detection, prediction  # noqa: E402
 from cardiactwin.style import OUT_DIR, save_json  # noqa: E402
 
@@ -61,21 +62,21 @@ def main():
     # Detection: plain model on all training beats, twin model on training beats after the calibration
     train, test = data.load_split(data.DS1), data.load_split(data.DS2)
     dev_train, dev_test = deviations(data.DS1), deviations(data.DS2)
+    x_train, x_test = bc.record_features(train), bc.record_features(test)  # whole records: features look back
     keep = train["labels"] != Q
-    plain = cl.train_baseline(cl.features(cl.subset(train, keep)), train["labels"][keep])
+    plain = cl.train_baseline(x_train[keep], train["labels"][keep])
     late = keep & cl.after_calibration(train)
-    twin_model = cl.train_baseline(cl.features(cl.subset(train, late), np.log(dev_train[late])),
-                                   train["labels"][late])
+    twin_model = cl.train_baseline(np.column_stack([x_train[late], np.log(dev_train[late])]), train["labels"][late])
     assert list(plain.classes_) == list(twin_model.classes_) == [0, 1, 2, 3]
     joblib.dump({"plain": plain, "twin": twin_model}, detection.MODEL_FILE)
 
     mte = cl.after_calibration(test)
-    test_late = cl.subset(test, mte)
-    for name, model, extra in (("plain", plain, None), ("twin", twin_model, np.log(dev_test[mte]))):
-        pred = model.predict(cl.features(test_late, extra))
-        m = cl.metrics(test_late["labels"], pred)
+    for name, model, x in (("plain", plain, x_test[mte]),
+                           ("twin", twin_model, np.column_stack([x_test[mte], np.log(dev_test[mte])]))):
+        m = cl.metrics(test["labels"][mte], model.predict(x))
         results[f"detection_{name}"] = {"macro_F1": m["macro_F1"], **{c: m[c] for c in cl.EVAL_CLASSES}}
-        print(f"detection {name}: macro-F1 {m['macro_F1']:.3f}, V F1 {m['V']['F1']:.3f}", flush=True)
+        print(f"detection {name}: macro-F1 {m['macro_F1']:.3f}, S F1 {m['S']['F1']:.3f}, "
+              f"V F1 {m['V']['F1']:.3f}", flush=True)
 
     # Prediction: mean heart rate over the next minute
     xtr, ytr = minute_windows(data.DS1)

@@ -2,13 +2,15 @@
 ventricular events.
 
 Policy
-- Two gradient-boosted tree models from classify.py, trained on DS1 by scripts/train_agent_models.py:
-  "plain" (timing + shape) and "twin" (timing + shape + the twin's deviation score). The plain model is
-  used while the twin is uncalibrated (the first 5 minutes), the twin model afterwards.
+- Two gradient-boosted tree models, trained on DS1 by scripts/train_agent_models.py: "plain" (timing and
+  shape, each also compared with the same patient's recent beats, see beat_context.py) and "twin" (the same
+  plus the twin's deviation score). The plain model is used while the twin is uncalibrated (the first 5
+  minutes), the twin model afterwards.
 - A beat whose highest class probability is below TAU is labelled "?" (abstain) instead of guessed.
 - Ventricular events among the window's labels: a run (RUN_MIN or more V in a row) is urgent, a couplet
   (2 V) or bigeminy (N V repeated) needs review, isolated V beats are information only.
-- Without trained models it behaves like the placeholder agent (every beat N) and logs that once.
+- Without trained models (or with models saved by an older version, which expect other features) it behaves
+  like the placeholder agent (every beat N) and logs that once.
 
 Writes: state.labels, state.probs, and events to state.alerts.
 """
@@ -19,7 +21,7 @@ from typing import override
 import joblib
 import numpy as np
 
-from .. import classify as cl, data
+from .. import beat_context, data
 from .state import N_CLASSES, AlertLevel, Agent, FloatArray, Label, PatientState
 
 CLASSES: tuple[Label, ...] = ("N", "S", "V", "F")  # column order of state.probs
@@ -35,14 +37,17 @@ def load_models(path: Path = MODEL_FILE) -> dict | None:
     return joblib.load(path) if path.exists() else None
 
 
-def beat_features(state: PatientState, deviation: FloatArray | None) -> FloatArray:
-    """The Seminar 4 features (5 RR + 42 shape), plus the log deviation score when the twin is calibrated."""
-    assert state.window is not None
-    rr = state.window.rr
-    split = {"pre_rr": rr[:, 0], "post_rr": rr[:, 1], "local_rr": rr[:, 2], "beats": state.beats,
-             "labels": np.zeros(len(state.beats))}
-    extra = None if deviation is None else np.log(np.maximum(deviation, 1e-6))
-    return cl.features(split, extra)
+def with_deviation(x: FloatArray, deviation: FloatArray | None) -> FloatArray:
+    """The beat features, plus the log of the twin's deviation score when the twin is calibrated."""
+    if deviation is None:
+        return x
+    return np.concatenate([x, np.log(np.maximum(deviation, 1e-6))[:, None]], axis=1).astype(np.float32)
+
+
+def expected_features(models: dict) -> bool:
+    """Whether the models were trained on the features this version computes (older saved models were not)."""
+    n = getattr(models.get("plain"), "n_features_in_", beat_context.N_FEATURES)
+    return n == beat_context.N_FEATURES
 
 
 def class_probabilities(model, x: FloatArray) -> FloatArray:
@@ -85,7 +90,11 @@ class DetectionAgent(Agent):
     def __init__(self, models: dict | None = None, tau: float | None = TAU) -> None:
         """`models`: {"plain": ..., "twin": ...} with predict_proba; None loads the trained ones from disk."""
         self.models = models if models is not None else load_models()
+        self.outdated = self.models is not None and not expected_features(self.models)
+        if self.outdated:
+            self.models = None
         self.tau = tau
+        self.context = beat_context.BeatContext()  # this patient's recent beats, for the features
         self.model_used: str | None = None  # "plain" or "twin", to log the switch once
         self.warned = False
 
@@ -99,7 +108,8 @@ class DetectionAgent(Agent):
             state.labels = ["N"] * n
             if not self.warned:
                 self.warned = True
-                state.decide(self.name, "placeholder", "no trained model: every beat is labelled N; "
+                why = "the saved model expects other features" if self.outdated else "no trained model"
+                state.decide(self.name, "placeholder", f"{why}: every beat is labelled N; "
                                                        "run scripts/train_agent_models.py for real labels")
             return
 
@@ -109,8 +119,10 @@ class DetectionAgent(Agent):
                       else "the twin is not calibrated yet, using timing and shape only")
             state.decide(self.name, f"use {use} model", reason)
             self.model_used = use
-        deviation = state.deviation if use == "twin" else None
-        probs = class_probabilities(self.models[use], beat_features(state, deviation))
+        assert state.window is not None
+        rr = state.window.rr
+        x = self.context.features(state.window.beat_times, rr[:, 0], rr[:, 1], rr[:, 2], state.beats)
+        probs = class_probabilities(self.models[use], with_deviation(x, state.deviation if use == "twin" else None))
         labels: list[Label] = [CLASSES[i] for i in probs.argmax(axis=1)]
         unsure = 0
         if self.tau is not None:
