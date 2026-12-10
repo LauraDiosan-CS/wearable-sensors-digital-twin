@@ -63,6 +63,18 @@ number that is not in the report; otherwise only the facts are shown. The choice
 - `tests/test_twin_agent.py` checks the Twin Calibration agent (cold start, scoring, learning, the three
 recalibration policies) on synthetic beats. None of them needs downloaded data. Run `pytest tests`.
 
+## Interface
+
+```bash
+python scripts/train_agent_models.py   # once, so the Detection and Prediction agents have their models
+streamlit run ui/app.py
+```
+
+Pick a test patient and press *Run agents*: the recording is replayed window by window and the page
+shows the agents and the data between them, what each agent decided in the chosen window, the ECG with
+every beat's label, and one tab per agent. Finished runs are kept in `outputs/ui_cache/`. Each file in
+`ui/panels/` becomes a tab; `tests/test_ui.py` renders every panel on a hand-made run.
+
 ## Layout
 
 ```
@@ -75,5 +87,6 @@ cardiactwin/
   twin.py       Twin Calibration agent (McSharry et al. 2003 ECG model)
   agents/       shared state, orchestrator, one file per agent
 scripts/        one script per experiment
+ui/             Streamlit interface: app.py, the agent diagram, one file per panel in panels/
 tests/          checks that need no downloaded data
 ```
