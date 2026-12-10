@@ -43,9 +43,12 @@ to `outputs/agents/`.
 | `scripts/run_agents.py` | all | runs the whole system on test records, saves each clinical report |
 | `scripts/tune_cusum.py` | Twin Calibration | picks the drift CUSUM thresholds on the training patients (DS1) |
 | `scripts/exp_drift.py` | Twin Calibration | E4: never / scheduled / drift-triggered recalibration, with and without an injected T-wave drift (DS2) |
+| `scripts/exp_quality_gate.py` | Signal Monitoring | E1: band-pass only / autoencoder always / first quality gate / autoencoder + check, with recorded noise added to 30% of the test windows; `--tune` picks the thresholds on the training patients |
 
 `tune_cusum.py` and `exp_drift.py` use the cardiologists' labels in place of Arrhythmia Detection (a perfect
 detector), so they measure the twin's policy alone.
+
+The Signal Monitoring agent cleans every window with the autoencoder trained by `scripts/run_denoising.py` (`outputs/denoiser.pt`); without it, windows are only band-passed and the agent logs that once.
 
 The Clinical Recommendation agent writes its report as fixed lines of facts.
 To add a short summary written by a local LLM above the facts, run [Ollama](https://ollama.com), pull a model and set:

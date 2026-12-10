@@ -111,3 +111,21 @@ def denoise(model, noisy_segments):
     x, scale = to_tensor(noisy_segments)
     with torch.no_grad():
         return model(x)[:, 0, :].numpy() * scale
+
+
+def denoise_signal(model, signal, hop=SEG // 2):
+    """Denoise a signal of any length: overlapping SEG-sample segments, recombined with Hann weights."""
+    x = np.asarray(signal, dtype=np.float64)
+    n = len(x)
+    pad = min(SEG, n - 1)
+    padded = np.pad(x, (pad, pad), mode="reflect")
+    extra = (-(len(padded) - SEG)) % hop
+    padded = np.pad(padded, (0, extra), mode="reflect")
+    starts = np.arange(0, len(padded) - SEG + 1, hop)
+    out = denoise(model, np.stack([padded[s:s + SEG] for s in starts]))
+    weight = np.hanning(SEG) + 1e-3
+    total, norm = np.zeros(len(padded)), np.zeros(len(padded))
+    for s, segment in zip(starts, out):
+        total[s:s + SEG] += segment * weight
+        norm[s:s + SEG] += weight
+    return (total / norm)[pad:pad + n]

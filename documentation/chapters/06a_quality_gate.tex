@@ -1,0 +1,37 @@
+\section{Cleaning and rejecting windows}
+\label{section:qualityGate}
+
+Section~\ref{section:agentSignal} describes two designs of the Signal Monitoring agent. We tested both against cleaning every window one fixed way, under noise the system never saw in training.
+
+\paragraph{Experiment.} The whole system ran four times on the 21 test patients, each time on the same noisy recordings. Recorded noise (baseline wander, electrode motion or muscle noise, from the second half of each noise recording; the autoencoder was trained on the first half) was added to a random 30\% of the 10-second windows, at 0 or 6~dB, with the same windows and the same noise in every run. The four runs differ only in the Signal Monitoring policy: the band-pass filter alone on every window, the band-pass filter and the autoencoder on every window, the first design (the quality gate), and the final design (the autoencoder on every window and rejection on the quality after cleaning). A beat that is not labelled, either ``?'' or in a rejected window, counts as a miss (Table~\ref{tab:qualityGate}, Figure~\ref{fig:qualityGate}).
+
+\begin{table}[H]
+\caption{The four Signal Monitoring policies on the test patients, with noise added to 30\% of the windows. ``Not labelled'': beats labelled ``?'' or in a rejected window.}
+\label{tab:qualityGate}
+\centering
+\small
+\setstretch{1.1}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & \multicolumn{4}{c}{\textbf{Noisy windows}} & \multicolumn{2}{c}{\textbf{Clean windows}} \\
+\cmidrule(lr){2-5} \cmidrule(l){6-7}
+\textbf{Policy} & \textbf{F1 V} & \textbf{\shortstack{V\\recall}} & \textbf{\shortstack{False V\\per hour}} & \textbf{\shortstack{Not\\labelled}} & \textbf{F1 V} & \textbf{\shortstack{False V\\per hour}} \\
+\midrule
+band-pass only & 0.908 & 0.911 & 30.1 & 1.6\% & 0.937 & 11.8 \\
+autoencoder always & \textbf{0.938} & \textbf{0.923} & 14.3 & \textbf{1.1\%} & 0.949 & 11.1 \\
+first design: quality gate & 0.841 & 0.768 & 18.1 & 8.1\% & \textbf{0.950} & \textbf{10.0} \\
+final design: autoencoder + check & 0.932 & 0.911 & \textbf{13.6} & 1.6\% & 0.946 & 10.3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{Fig/s6_quality_gate.pdf}
+\caption{The four policies on the noisy windows of the test patients.}
+\label{fig:qualityGate}
+\end{figure}
+
+\paragraph{Results.} The autoencoder is what helps. On the noisy windows it raises the ventricular F1 from 0.908 to 0.938 and cuts false ventricular beats from 30.1 to 14.3 per hour. It also helps a little on the windows without added noise (F1 from 0.937 to 0.949), because some test recordings are noisy on their own. The first design did worse than the band-pass filter alone on the noisy windows (F1 0.841). Its score left most noisy windows to the band-pass filter, and the windows it rejected took real ventricular beats with them: 8.1\% of the beats in noisy windows were not labelled, against 1.6\%, and the ventricular recall fell from 0.911 to 0.768. On the windows without added noise it is marginally the best (F1 0.950), since there it rarely rejects. This is why the agent now cleans every window and judges the quality afterwards. The final design keeps most of the autoencoder's gain (F1 0.932) and gives the fewest false ventricular beats on the noisy windows (13.6 per hour). Its rejections cost 0.5 percentage points more unlabelled beats and 0.012 of ventricular recall on the noisy windows. We keep them because a window without usable signal, for example with an electrode off, must not reach the detector, and this experiment contains no such window.
+
+\paragraph{Limits.} The noise is recorded noise added to hospital Holter signals at two levels, in one random draw; real wearable signals may be noisier in other ways. The gain is not the same for every patient: in record 105, the noisiest test recording, only 13 of the 41 ventricular beats are found even without added noise.

@@ -1,0 +1,12 @@
+\section{Signal Monitoring agent}
+\label{section:agentSignal}
+
+On every window, the Signal Monitoring agent cleans the signal, measures how clean the result is and decides whether it can be used. It is the only agent that can stop the others: a rejected window is skipped by Twin Calibration, Arrhythmia Detection and Physiological Prediction.
+
+\paragraph{Cleaning.} Every window is band-passed and then cleaned by the denoising autoencoder of Section~\ref{section:signal}, applied to overlapping 1.4-second segments whose outputs are blended.
+
+\paragraph{Quality score.} The beats of the cleaned window are compared with each other by correlation. A window with regular ectopic beats has two kinds of beats: in bigeminy, for example, half the beats are ventricular, and the median of all beats is a blend that matches neither shape, so comparing every beat with it would score real arrhythmias as noise. The agent therefore builds up to two templates, the medians of the two largest groups of beats that correlate above 0.8 with each other. The quality is the share of beats that match one of the templates. Beats distorted by noise match neither.
+
+\paragraph{Rejection.} A window whose quality after cleaning is below $Q_{\mathrm{reject}}$ is rejected. The threshold was set on the training patients alone, so that 1\% of clean windows are rejected, which gives $Q_{\mathrm{reject}} = 0.59$. With recorded noise added to the training windows, 1.2\% of them are rejected at 6~dB and 1.4\% at 0~dB: after the autoencoder, noisy windows score almost like clean ones (median quality 1.00 at 0~dB, against 0.92 before cleaning). Every window adds one decision to the log, for example \emph{``accept: quality 0.93: band-pass and autoencoder (13 of 14 beats match a template)''} (record 200).
+
+\paragraph{The first design.} The agent first chose the cleaning from the quality of the band-passed beats: band-pass only from 0.75, the autoencoder between 0.53 and 0.75, and rejection below 0.53 (the 5th and 1st percentiles of clean training windows). That score sees little of moderate noise: only 7\% of the training windows at 6~dB and 27\% at 0~dB fell below 0.75, so most noisy windows were left to the band-pass filter. Section~\ref{section:qualityGate} compares the two designs on the test patients.
