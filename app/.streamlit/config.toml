@@ -1,0 +1,25 @@
+[theme]
+base = "light"
+primaryColor = "#1d1a17"
+backgroundColor = "#f8f4ef"
+secondaryBackgroundColor = "#efe8e1"
+textColor = "#1d1a17"
+borderColor = "#d9cfc6"
+font = "IBM Plex Sans, Segoe UI, sans-serif"
+headingFont = "IBM Plex Sans Condensed, Arial Narrow, sans-serif"
+codeFont = "IBM Plex Mono, Consolas, monospace"
+baseRadius = "none"
+buttonRadius = "none"
+showWidgetBorder = true
+
+[theme.sidebar]
+backgroundColor = "#efe8e1"
+
+[client]
+toolbarMode = "minimal"  # no Deploy button or developer menu for viewers
+
+[server]
+headless = true
+
+[browser]
+gatherUsageStats = false
