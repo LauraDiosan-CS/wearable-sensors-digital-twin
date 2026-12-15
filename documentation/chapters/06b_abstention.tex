@@ -3,7 +3,7 @@
 
 A wrong ventricular label is a false alarm for the clinician. The Detection agent can instead label a beat ``?'' when its highest class probability is below a threshold $\tau$. We measured how many false alarms this avoids and what it costs.
 
-\paragraph{Experiment.} The whole system ran on the 21 test patients (47\,534 beats, 10.6 hours), with abstention off, and the Detection agent's probabilities were recorded. Each $\tau$ was then applied to those probabilities. This gives exactly what a run with that $\tau$ would give: labels only feed back into the system through the Twin agent, which learns from beats labelled N with a probability of at least 0.9, and a $\tau$ of 0.9 or less never changes those beats. In these runs Signal Monitoring accepted every window. A ``?'' counts as a wrong label (Table~\ref{tab:abstention}, Figure~\ref{fig:abstention}).
+\paragraph{Experiment.} The whole system ran on the 21 test patients (47\,534 beats, 10.6 hours), with abstention off, and the Detection agent's probabilities were recorded. Each $\tau$ was then applied to those probabilities. This gives exactly what a run with that $\tau$ would give: labels only feed back into the system through the Twin agent, which learns from beats labelled N with a probability of at least 0.9, and a $\tau$ of 0.9 or less never changes those beats. A ``?'' counts as a wrong label, and so does a beat in a window Signal Monitoring rejected (0.75\% of the beats) (Table~\ref{tab:abstention}, Figure~\ref{fig:abstention}).
 
 \begin{table}[H]
 \caption{Abstention on the test patients: ventricular (V) beats, false V alarms, and beats labelled ``?''. The last column is how often the model would have been wrong on the beats it abstained on.}
@@ -15,9 +15,9 @@ A wrong ventricular label is a false alarm for the clinician. The Detection agen
 \toprule
 $\tau$ & \textbf{V precision} & \textbf{V recall} & \textbf{\shortstack{False V alarms\\per hour}} & \textbf{\shortstack{Beats\\labelled ?}} & \textbf{\shortstack{Wrong among\\the ? beats}} \\
 \midrule
-off & 0.913 & \textbf{0.949} & 27.4 & 0\% & -- \\
-0.6 & 0.926 & 0.944 & 22.8 & 1.0\% & 54\% \\
-0.8 & \textbf{0.944} & 0.928 & \textbf{16.6} & 2.8\% & 50\% \\
+off & 0.952 & \textbf{0.939} & 14.3 & 0\% & -- \\
+0.6 & 0.957 & 0.935 & 12.7 & 0.3\% & 56\% \\
+0.8 & \textbf{0.965} & 0.927 & \textbf{10.3} & 0.8\% & 54\% \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -29,4 +29,4 @@ off & 0.913 & \textbf{0.949} & 27.4 & 0\% & -- \\
 \label{fig:abstention}
 \end{figure}
 
-\paragraph{Results.} With $\tau = 0.8$, false ventricular alarms fall from 27.4 to 16.6 per hour (39\% fewer) and V precision rises from 0.913 to 0.944, while 2.8\% of the beats are labelled ``?''. The agent abstains where it is unsure for a reason: half of these beats would have been misclassified. The cost is recall: 68 fewer true V beats are found (2970 instead of 3038), and supraventricular beats, which are often uncertain, lose more (S F1 from 0.20 to 0.17). We use $\tau = 0.8$. The two values 0.6 and 0.8 were fixed before the experiment, but the choice between them was made on the test patients; a separate group of patients would be needed for an unbiased choice.
+\paragraph{Results.} With $\tau = 0.8$, false ventricular alarms fall from 14.3 to 10.3 per hour (28\% fewer) and V precision rises from 0.952 to 0.965, while 0.8\% of the beats are labelled ``?''. The agent abstains where it is unsure for a reason: about half of these beats (54\%) would have been misclassified. The cost is recall: 40 fewer true V beats are found (2965 instead of 3005), and supraventricular beats, which are often uncertain, lose more (S F1 from 0.25 to 0.22). We use $\tau = 0.8$. The two values 0.6 and 0.8 were fixed before the experiment, but the choice between them was made on the test patients; a separate group of patients would be needed for an unbiased choice.

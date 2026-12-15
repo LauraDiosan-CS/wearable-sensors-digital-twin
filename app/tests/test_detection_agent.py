@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import numpy as np  # noqa: E402
 
+from cardiactwin import beat_context  # noqa: E402
 from cardiactwin.agents import PatientState  # noqa: E402
 from cardiactwin.agents.detection import DetectionAgent, find_events  # noqa: E402
 from cardiactwin.agents.state import BEAT_LEN  # noqa: E402
@@ -47,10 +48,10 @@ def test_plain_model_before_calibration_and_twin_model_after() -> None:
     agent = DetectionAgent(models={"plain": plain, "twin": twin})
     state = state_with_beats(12)
     agent.step(state)
-    assert state.labels == ["N"] * 12 and plain.n_features == 47
+    assert state.labels == ["N"] * 12 and plain.n_features == beat_context.N_FEATURES == 53
     state = state_with_beats(12, deviation=np.ones(12))
     agent.step(state)
-    assert state.labels == ["S"] * 12 and twin.n_features == 48  # the deviation score is one more feature
+    assert state.labels == ["S"] * 12 and twin.n_features == 54  # the deviation score is one more feature
     assert state.probs.shape == (12, 4)
     assert any(row["action"] == "use twin model" for row in state.log)
 
@@ -88,3 +89,55 @@ def test_without_a_trained_model_it_behaves_like_the_placeholder() -> None:
     agent.step(state)
     assert state.labels == ["N"] * 12 and state.probs.shape == (12, 4)
     assert state.log[-1]["action"] == "placeholder"
+
+
+class OldModel(FixedModel):
+    n_features_in_ = 47  # a model saved before the beat context features
+
+
+def test_a_model_saved_for_other_features_is_not_used() -> None:
+    old = OldModel(labels_to_probs("V" * 12))
+    agent = DetectionAgent(models={"plain": old, "twin": old})
+    state = state_with_beats(12)
+    agent.step(state)
+    assert state.labels == ["N"] * 12 and old.n_features is None
+    assert "expects other features" in state.log[-1]["reason"]
+
+
+def synthetic_record(n: int = 400, seed: int = 0):
+    """Beat times, RR features and beat shapes of a made-up record: regular rhythm with early beats, then an
+    irregular stretch."""
+    rng = np.random.default_rng(seed)
+    rr = rng.normal(0.8, 0.02, n + 1)
+    rr[::7] *= 0.65                                   # early beats
+    rr[250:330] = rng.uniform(0.4, 1.2, 80)           # irregular rhythm
+    times = np.cumsum(rr)[:n]
+    pre, post = rr[:n], rr[1:n + 1]
+    local = np.array([pre[max(0, i - 10):i + 1].mean() for i in range(n)])
+    beats = rng.normal(0, 0.1, (n, BEAT_LEN))
+    return times, pre, post, local, beats
+
+
+def test_window_by_window_features_equal_the_whole_record() -> None:
+    times, pre, post, local, beats = synthetic_record()
+    whole = beat_context.context_features(times, pre, post, local, beats)
+    context, parts = beat_context.BeatContext(), []
+    for t0 in np.arange(0, times[-1] + 10, 10):
+        m = (times >= t0) & (times < t0 + 10)
+        if m.any():
+            parts.append(context.features(times[m], pre[m], post[m], local[m], beats[m]))
+    assert whole.shape == (len(times), beat_context.N_FEATURES)
+    assert np.allclose(np.concatenate(parts), whole, atol=1e-6)
+
+
+def test_early_beats_and_irregular_rhythm_are_visible_in_the_features() -> None:
+    times, pre, post, local, beats = synthetic_record()
+    x = beat_context.context_features(times, pre, post, local, beats)
+    beat = np.arange(len(times))
+    regular = (beat > 0) & (beat < 250)
+    early = regular & (beat % 7 == 0)
+    usual = x[:, 5]  # previous RR / the patient's usual RR
+    assert usual[early].max() < 0.75 < usual[regular & ~early].min()
+    irregular = x[:, -1]  # share of the last RR intervals far from their median
+    assert irregular[300:330].min() > 3 * irregular[100:240].max()
+

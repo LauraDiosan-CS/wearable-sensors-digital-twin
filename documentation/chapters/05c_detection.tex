@@ -3,13 +3,34 @@
 
 \paragraph{Arrhythmia Detection.} On every usable window, the agent reads the cleaned beats, their RR intervals and, once the twin is calibrated, the twin's deviation score. It writes a label and the four class probabilities for every beat, and alerts for ventricular events. Its policy:
 \begin{itemize}
-	\item \emph{Which model.} Two gradient-boosted tree models from Section~\ref{section:detection}, both trained on the training patients: one on the 47 timing and shape features, used during the first five minutes while the twin is not calibrated, and one with the twin's deviation score as a 48th feature, used afterwards. Q beats are left out of training, so the probabilities are those of N, S, V and F.
+	\item \emph{Which model.} Two gradient-boosted tree models with the settings of Section~\ref{section:detection}, both trained on the training patients: one on 53 features that describe each beat relative to the same patient (below), used during the first five minutes while the twin is not calibrated, and one with the twin's deviation score as a 54th feature, used afterwards. Q beats are left out of training, so the probabilities are those of N, S, V and F.
 	\item \emph{When to abstain.} If the highest probability of a beat is below $\tau = 0.8$, the beat is labelled ``?'' instead of guessed (Section~\ref{section:abstention}). The share of ``?'' beats appears in the clinical report.
 	\item \emph{Which events to report.} Within each window, a run of three or more V beats raises an urgent alert, a couplet (two V beats) or bigeminy (N and V alternating at least twice) a review alert, and isolated V beats an information alert.
 \end{itemize}
 Every window adds one decision to the log, for example \emph{``12 beats (N 11, V 1) with the twin model; 0 below TAU 0.8, labelled ?''}, and every alert adds another. The labels also feed back into the system: the Twin Calibration agent learns only from beats labelled N with a probability of at least 0.9.
 
-\paragraph{Physiological Prediction.} The agent keeps the patient's last 20 RR intervals across windows. After a gap, such as a rejected window, it starts the history again, so a forecast never joins beats that are not consecutive. With 20 intervals, the autoregressive model of Section~\ref{section:forecast}, trained on the training patients to predict the mean RR interval of the next minute, gives the forecast heart rate. On the test patients this forecast is off by 2.9~bpm on average, against 3.1~bpm for simply repeating the heart rate of the last 10 beats. A forecast below 50 or above 100~bpm raises an urgent alert, at most once every five minutes.
+\paragraph{Comparing each beat with the patient's own beats.} With the 47 timing and shape features of Section~\ref{section:detection}, supraventricular (S) beats were found poorly in new patients (S F1 0.21 in the complete system): RR intervals and beat shapes differ more between people than between an S beat and a normal beat of the same person. The agent therefore describes every beat relative to the same patient, using only that beat and earlier ones, so it works while the recording plays (\texttt{beat\_context.py}): the RR intervals divided by the patient's usual RR, the mean RR of the last two minutes; the beat's shape minus the patient's usual beat, the median of the last 50 beats that did not come early (RR at least 0.9 times the usual RR), so that frequent ectopic beats do not become the usual beat; and how irregular the last 40 RR intervals are, because in atrial fibrillation normal beats come at irregular times and look early. These choices were made with leave-one-patient-out cross-validation on the training patients only: each training patient is labelled by a model trained on the other 21 (Table~\ref{tab:sveb}).
+
+\begin{table}[H]
+\caption{Leave-one-patient-out cross-validation on the 22 training patients (\texttt{exp\_supraventricular.py}).}
+\label{tab:sveb}
+\centering
+\small
+\setstretch{1.1}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Features, trees} & \textbf{S recall} & \textbf{S precision} & \textbf{S F1} & \textbf{V F1} & \textbf{macro-F1} \\
+\midrule
+Section~\ref{section:detection} features and trees & 0.196 & 0.208 & 0.202 & 0.699 & 0.464 \\
+relative to the patient, same trees (used) & 0.631 & \textbf{0.741} & \textbf{0.682} & \textbf{0.880} & \textbf{0.637} \\
+relative to the patient, shallower trees & \textbf{0.748} & 0.568 & 0.646 & 0.838 & 0.617 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+On the test patients, the model alone (beats after the first five minutes, twin model) reaches S F1 0.34 instead of 0.21, and macro-F1 0.73 instead of 0.54. In the complete system the gain in S F1 is small, 0.22 instead of 0.21, but S precision rises from 0.40 to 0.70, F F1 from 0.04 to 0.59 and macro-F1 from 0.54 to 0.68; V F1 is 0.945 instead of 0.955 and the priority of every report is unchanged. One recording explains the small gain: record 232 holds 1381 of the 1781 S beats of the test patients, and its S beats, which come in runs between long pauses, are still almost all labelled N. Without record 232, the S F1 of the model alone rises from 0.39 to 0.62, mostly because far fewer normal beats in atrial fibrillation are taken for S beats (134 instead of 545 in records 219 and 222). The costs are in three recordings: in record 231, mostly right bundle branch block, 74 normal beats are now labelled V, and in records 105 and 213 fewer V beats are found (recall 0.32 instead of 0.63, and 0.75 instead of 0.90). In return, in record 233, where more than half of the normal beats were taken for fusion beats, 96.5\% of the normal beats are now labelled normal (Section~\ref{section:fairness}). The test patients were looked at three times while this was developed, each time after a choice made on the training patients; the last change, the usual beat from beats that did not come early, was prompted by record 232 and kept because it also helped on the training patients (S F1 0.682 instead of 0.646).
+
+\paragraph{Physiological Prediction.} The agent keeps the patient's last 20 RR intervals across windows. After a gap, such as a rejected window, it starts the history again, so a forecast never joins beats that are not consecutive. With 20 intervals, the autoregressive model of Section~\ref{section:forecast}, trained on the training patients to predict the mean RR interval of the next minute, gives the forecast heart rate. On the test patients this forecast is off by 2.9~bpm on average, against 3.1~bpm for simply repeating the heart rate of the last 10 beats. A forecast below 50 or above 100~bpm raises a review alert, and below 40 or above 130~bpm an urgent one, each at most once every five minutes. An earlier version made every forecast outside 50--100~bpm urgent; on the test patients that made 13 of the 21 reports urgent, and for 9 of them the reason was a forecast only slightly outside the range (45 to 49 or 101 to 109~bpm), which a clinician would not treat as urgent.
 
 \begin{table}[H]
 \caption{Policy constants of the two agents, named at the top of each agent's file.}
@@ -24,10 +45,15 @@ Every window adds one decision to the log, for example \emph{``12 beats (N 11, V
 Detection & abstain below this top probability ($\tau$) & 0.8 \\
  & V beats in a row that make a run & 3 \\
  & N--V cycles that make bigeminy & 2 \\
+ & usual RR: mean RR over the last & 120~s \\
+ & usual beat: median of the last beats not early & 50 \\
+ & early: RR below this share of the usual RR & 0.9 \\
+ & irregularity: over the last RR intervals & 40 \\
 Prediction & RR intervals used for a forecast & 20 \\
  & forecast horizon & 60~s \\
- & heart-rate alert below / above & 50 / 100~bpm \\
- & minimum time between heart-rate alerts & 300~s \\
+ & review alert below / above & 50 / 100~bpm \\
+ & urgent alert below / above & 40 / 130~bpm \\
+ & minimum time between alerts of one level & 300~s \\
 \bottomrule
 \end{tabular}
 \end{table}

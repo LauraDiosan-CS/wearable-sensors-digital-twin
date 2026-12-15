@@ -55,6 +55,11 @@ To add a short summary written by a local LLM above the facts, run [Ollama](http
 ```batch
 set CARDIACTWIN_OLLAMA_MODEL=qwen2.5:7b
 ```
+or, for a Claude model through the Anthropic API (`pip install anthropic`, key in `ANTHROPIC_API_KEY`; the report's
+facts then leave the machine, never the ECG):
+```batch
+set CARDIACTWIN_ANTHROPIC_MODEL=claude-opus-5-5
+```
 The summary is labelled as written by a language model, and only added if it keeps the priority and adds no
 number that is not in the report; otherwise only the facts are shown. The choice is written to the decision log.
 
@@ -78,6 +83,12 @@ shows the agents and the data between them, what each agent decided in the chose
 every beat's label, and one tab per agent. Finished runs are kept in `outputs/ui_cache/`. Each file in
 `ui/panels/` becomes a tab; `tests/test_ui.py` renders every panel on a hand-made run.
 
+A second interface, built with Dash, shows one recording as a Holter report and has a demo mode that walks
+through the agents on one window and replays the recording:
+```bash
+python -m ui_dash.app   # then open http://127.0.0.1:8050, or http://127.0.0.1:8050/?demo
+```
+
 ## Layout
 
 ```
@@ -91,5 +102,6 @@ cardiactwin/
   agents/       shared state, orchestrator, one file per agent
 scripts/        one script per experiment
 ui/             Streamlit interface: app.py, the agent diagram, one file per panel in panels/
+ui_dash/        Dash interface: recording review and demo mode
 tests/          checks that need no downloaded data
 ```

@@ -6,3 +6,5 @@ scikit-learn>=1.4
 torch>=2.2
 wfdb>=4.1
 streamlit>=1.40
+dash>=4.0
+dash-ag-grid>=35.0

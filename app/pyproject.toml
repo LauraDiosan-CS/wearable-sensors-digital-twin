@@ -4,6 +4,8 @@ version = "0.1.0"
 description = "A digital twin for wearable sensors, still WIP, so don't know what to add more."
 requires-python = ">=3.14"
 dependencies = [
+    "dash>=4.0",
+    "dash-ag-grid>=35.0",
     "matplotlib>=3.8",
     "numpy>=1.26",
     "pandas>=2.0",

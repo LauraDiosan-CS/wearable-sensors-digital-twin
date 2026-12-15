@@ -7,7 +7,8 @@ Policy
 - Once it holds WINDOW (20) intervals, a ridge autoregressive model (forecast.py), trained on DS1 by
   scripts/train_agent_models.py to predict the mean RR interval of the next HORIZON_S seconds, gives
   hr_next_min = 60 / predicted mean RR. hr_now is the heart rate over the last 10 intervals.
-- Urgent alert if hr_next_min is below HR_LOW or above HR_HIGH, at most once per ALERT_COOLDOWN_S.
+- A review alert if hr_next_min is below HR_LOW or above HR_HIGH; an urgent alert if it is below
+  HR_URGENT_LOW or above HR_URGENT_HIGH. At most one alert of each level per ALERT_COOLDOWN_S.
 
 Writes: state.forecast, and heart-rate alerts to state.alerts.
 """
@@ -21,10 +22,12 @@ import numpy as np
 from .. import data, forecast as fc
 from .state import Agent, Forecast, PatientState
 
-HR_LOW = 50.0              # bpm
-HR_HIGH = 100.0            # bpm
+HR_LOW = 50.0              # bpm: a forecast below this needs review
+HR_HIGH = 100.0            # bpm: a forecast above this needs review
+HR_URGENT_LOW = 40.0       # bpm: a forecast below this is urgent
+HR_URGENT_HIGH = 130.0     # bpm: a forecast above this is urgent
 HORIZON_S = 60.0           # forecast the mean heart rate over this many seconds
-ALERT_COOLDOWN_S = 300.0   # at most one heart-rate alert in this time
+ALERT_COOLDOWN_S = 300.0   # at most one heart-rate alert of each level in this time
 MODEL_FILE = data.APP_DIR / "outputs" / "models" / "prediction.joblib"
 
 
@@ -42,7 +45,7 @@ class PredictionAgent(Agent):
         self.model = model if model is not None else load_model()
         self.rr: list[float] = []         # recent consecutive RR intervals (s)
         self.last_end: float | None = None
-        self.alerted_at = -np.inf
+        self.alerted_at: dict[str, float] = {}  # time of the last alert, per level
         self.warned = False
 
     @override
@@ -71,9 +74,17 @@ class PredictionAgent(Agent):
         state.forecast = Forecast(hr_now=round(hr_now, 1), hr_next_min=round(hr_next, 1), alert=out_of_range)
         state.decide(self.name, "forecast", f"heart rate now {hr_now:.0f} bpm, next minute {hr_next:.0f} bpm "
                                             f"(from the last {fc.WINDOW} RR intervals)")
-        if out_of_range and state.t - self.alerted_at >= ALERT_COOLDOWN_S:
-            self.alerted_at = state.t
-            limit = f"below {HR_LOW:g}" if hr_next < HR_LOW else f"above {HR_HIGH:g}"
-            text = f"heart rate forecast {hr_next:.0f} bpm for the next minute, {limit} bpm"
-            state.alert(self.name, "urgent", text)
-            state.decide(self.name, "alert", f"urgent: {text}")
+        if not out_of_range:
+            return
+        urgent = hr_next < HR_URGENT_LOW or hr_next > HR_URGENT_HIGH
+        level = "urgent" if urgent else "review"
+        if state.t - self.alerted_at.get(level, -np.inf) < ALERT_COOLDOWN_S:
+            return
+        self.alerted_at[level] = state.t
+        if hr_next < HR_LOW:
+            limit = f"below {HR_URGENT_LOW if urgent else HR_LOW:g}"
+        else:
+            limit = f"above {HR_URGENT_HIGH if urgent else HR_HIGH:g}"
+        text = f"heart rate forecast {hr_next:.0f} bpm for the next minute, {limit} bpm"
+        state.alert(self.name, level, text)
+        state.decide(self.name, "alert", f"{level}: {text}")

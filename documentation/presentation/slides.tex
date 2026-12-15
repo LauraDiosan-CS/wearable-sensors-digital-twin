@@ -1,0 +1,571 @@
+% Final presentation (about 15 minutes, then the app demo).
+% build: latexmk -pdf slides.tex   (or: pdflatex slides, bibtex slides, pdflatex slides, pdflatex slides)
+% Figures: ../Fig (the report's figures) and img/ (screenshots of the app, an ECG strip from record 100).
+% Numbers are those of the technical report (../main.tex) unless a slide says otherwise.
+
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[sfdefault]{plex-sans}
+\usepackage{plex-mono}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{calc}
+
+\graphicspath{{../Fig/}{img/}}
+
+% ---- look: the app's ink and paper, square marks, no boxes -------------------------
+\definecolor{ink}{HTML}{15191E}
+\definecolor{ink2}{HTML}{494D54}
+\definecolor{ink3}{HTML}{767B80}
+\definecolor{rulegrey}{HTML}{D2D4D8}
+\definecolor{beatN}{HTML}{54585E}   % beat label colours, as in the app
+\definecolor{beatS}{HTML}{305EB7}
+\definecolor{beatV}{HTML}{B50B15}
+\definecolor{beatF}{HTML}{894095}
+
+\setbeamersize{text margin left=1cm, text margin right=1cm}
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{normal text}{fg=ink, bg=white}
+\setbeamercolor{structure}{fg=ink}
+\setbeamercolor{alerted text}{fg=ink}
+\setbeamerfont{alerted text}{series=\bfseries}
+\setbeamercolor{frametitle}{fg=ink}
+\setbeamerfont{frametitle}{size=\Large, series=\bfseries}
+\setbeamertemplate{frametitle}{%
+  \vskip0.5cm
+  \usebeamerfont{frametitle}\insertframetitle\par
+  \vskip0.16cm
+  {\color{ink}\hrule height 0.7pt}%
+  \vskip0.05cm}
+\setbeamertemplate{itemize item}{\raisebox{0.22em}{\rule{0.3em}{0.3em}}}
+\setbeamertemplate{itemize subitem}{\textendash}
+\setbeamertemplate{bibliography item}{\insertbiblabel}
+\setbeamercolor{bibliography entry author}{fg=ink}
+\setbeamercolor{bibliography entry title}{fg=ink}
+\setbeamercolor{bibliography entry location}{fg=ink2}
+\setbeamercolor{bibliography entry note}{fg=ink2}
+
+\newcommand{\presenter}{}
+\newcommand{\by}[1]{\renewcommand{\presenter}{#1}}
+\setbeamertemplate{footline}{%
+  \hspace*{1cm}{\color{ink3}\scriptsize\presenter}\hfill
+  {\color{ink3}\scriptsize\ttfamily\insertframenumber\,/\,\inserttotalframenumber}\hspace*{1cm}%
+  \vskip0.4cm}
+
+\newcommand{\aside}[1]{{\color{ink2}\footnotesize #1}}
+\newcommand{\head}[1]{\par\vspace{0.4em}{\small\bfseries #1}\par\vspace{0.1em}{\color{ink}\hrule height 0.5pt}\vspace{0.35em}}
+\newenvironment{tight}{\begin{itemize}\setlength{\itemsep}{0.15em}}{\end{itemize}}
+\renewcommand{\arraystretch}{1.15}
+
+\title{AI-Enabled Cardiac Digital Twin from Wearable Sensors}
+\author{Marc Grec \quad Mihai Moldovan \quad Adrien-Jeno Lorincz}
+
+\begin{document}
+
+% ------------------------------------------------------------------------------------
+\begin{frame}[plain]
+  \vspace*{0.7cm}
+  {\usebeamerfont{frametitle}\Huge\bfseries CardiacTwin\par}
+  \vspace{0.2cm}
+  {\Large AI-enabled cardiac digital twin from wearable sensors\par}
+  \vspace{0.6cm}
+  {\large Marc Grec \quad Mihai Moldovan \quad Adrien-Jeno Lorincz\par}
+  \vspace{0.15cm}
+  {\color{ink2}Advanced Machine Learning \quad UBB Cluj-Napoca \quad 2026--2027\par}
+  \vfill
+  % record 208 from 1067 s, 7 s; labels at the annotated R peaks (fraction of the strip width)
+  \begin{tikzpicture}
+    \node[anchor=south west, inner sep=0] (strip) at (0,0) {\includegraphics[width=\textwidth]{strip}};
+    \foreach \x/\c in {0.0651/N, 0.1655/N, 0.2456/V, 0.3667/N, 0.4536/S, 0.5214/V, 0.5948/V,
+                       0.6583/N, 0.7417/S, 0.8409/F, 0.9044/V}
+      \node[anchor=south, inner sep=0, text=beat\c, font=\footnotesize\bfseries]
+        at ($(strip.north west)!\x!(strip.north east) + (0,0.12)$) {\c};
+  \end{tikzpicture}\par
+  \vspace{0.15cm}
+  {\scriptsize\textcolor{beatN}{\textbf{N} normal}\quad \textcolor{beatS}{\textbf{S} supraventricular}\quad
+   \textcolor{beatV}{\textbf{V} ventricular}\quad \textcolor{beatF}{\textbf{F} fusion}\hfill
+   {\color{ink3}\tiny\ttfamily MIT-BIH record 208, lead MLII, 7 s, cardiologists' labels}}
+  \vspace*{0.35cm}
+\end{frame}
+
+% ------------------------------------------------------------------------------------
+\by{Adrien-Jeno Lorincz}
+\begin{frame}{Problem}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      Wearables record a single-lead ECG all day. Three obstacles:
+      \begin{tight}
+        \item \textbf{Noise}: motion, electrode contact
+        \item \textbf{Volume}: far more signal than a clinician can read
+        \item \textbf{Patients differ}: a model trained on others makes more mistakes on a new patient \cite{dechazal2004automatic}
+      \end{tight}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      \head{Input}
+      noisy single-lead ECG, $\tilde x(t) = x(t) + \eta(t)$
+      \head{Output}
+      \begin{tight}
+        \item a label for every beat: N, S, V, F
+        \item a heart-rate forecast
+        \item a report with a priority, for a clinician
+      \end{tight}
+      \vspace{0.3em}
+      \aside{No diagnosis. The clinician decides.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------------------------
+\begin{frame}{Idea: a model of this patient's heartbeat}
+  \begin{columns}[T]
+    \begin{column}{0.44\textwidth}
+      \begin{tight}
+        \item McSharry ECG model \cite{mcsharry2003dynamical}: five waves (P, Q, R, S, T), each with a position, height and width: 15 parameters $\vartheta_p$
+        \item Fitted to the patient's own normal beats
+        \item Deviation score of a new beat: $d_k = \lVert b_k - \hat b_k \rVert$, scaled so a typical beat scores about 1
+        \item Five agents share the twin and one patient state
+      \end{tight}
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \includegraphics[width=\textwidth]{s4_eda_patients}\par
+      \vspace{0.3em}
+      \aside{Normal beat vs.\ the same patient's typical beat: \textbf{0.058\,mV}.\\
+      Typical beats of two patients: \textbf{0.252\,mV}.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------------------------
+\by{Marc Grec}
+\begin{frame}{Data}
+  \begin{tight}
+    \item MIT-BIH Arrhythmia \cite{moody2001impact}: 48 half-hour recordings, 47 subjects, 360\,Hz, lead MLII, every beat labelled by cardiologists
+    \item MIT-BIH Noise Stress Test \cite{moody1984noise}: baseline wander, muscle artefact, electrode motion
+    \item Split by patient \cite{dechazal2004automatic}: paced recordings out; record 202 dropped (same subject as 201)
+  \end{tight}
+  \vspace{0.6em}
+  \centering\small
+  \begin{tabular}{@{}lrrrrrr@{}}
+    \toprule
+    & \textbf{N} & \textbf{S} & \textbf{V} & \textbf{F} & \textbf{Q} & \textbf{Total} \\
+    \midrule
+    Training (DS1, 22 patients) & 45\,824 & 943 & 3\,788 & 414 & 8 & 50\,977 \\
+    Test (DS2, 21 patients) & 42\,159 & 1\,781 & 3\,200 & 387 & 7 & 47\,534 \\
+    \bottomrule
+  \end{tabular}\par
+  \vspace{0.6em}
+  \raggedright\aside{Every result in this talk is on the 21 test patients, never seen in training, unless marked DS1.}
+\end{frame}
+
+% ------------------------------------------------------------------------------------
+\begin{frame}{What the data show}
+  \begin{columns}[T]
+    \begin{column}{0.6\textwidth}
+      \includegraphics[width=\textwidth]{s4_eda_beats}
+    \end{column}
+    \begin{column}{0.36\textwidth}
+      \includegraphics[width=\textwidth]{s4_eda_rr}
+    \end{column}
+  \end{columns}
+  \vspace{0.5em}
+  \begin{tight}
+    \item About 90\% of beats are normal: results are given per class, not as accuracy
+    \item V beats: wide, deformed QRS. S beats: almost normal shape
+    \item S beats come early: preceding RR is 82\% of the local mean (V 73\%, N 100\%)
+  \end{tight}
+\end{frame}
+
+% ------------------------------------------------------------------------------------
+\by{Adrien-Jeno Lorincz}
+\begin{frame}{Architecture}
+  \centering\includegraphics[width=0.72\textwidth]{diagram}\par
+  \vspace{0.2em}
+  \raggedright
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{tight}
+        \item Recording replayed in 10\,s windows, in time order
+        \item Fixed order; a rejected window skips the three middle agents
+      \end{tight}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{tight}
+        \item Each agent writes only its own fields of a shared state
+        \item Agents never see the cardiologists' labels
+      \end{tight}
+    \end{column}
+  \end{columns}
+  Every decision is logged with its reason, e.g.\ record 212, minute 19:\\
+  {\ttfamily\scriptsize twin, recalibrate: drift, CUSUM 41.3 > 40; refitted on the median of 75 confident normal beats from the last 60 s}
+\end{frame}
+
+% ------------------------------------------------------------------------------------
+\by{Marc Grec}
+\begin{frame}{Signal Monitoring}
+  \begin{columns}[T]
+    \begin{column}{0.47\textwidth}
+      \begin{tight}
+        \item Band-pass 0.5--40\,Hz, then a convolutional denoising autoencoder \cite{chiang2019noise} on 1.4\,s segments
+        \item Trained on DS1 with the first half of each noise recording, SNR $-6$ to 18\,dB
+        \item Quality: share of beats matching one of two beat templates (correlation $> 0.8$); two templates so bigeminy is not scored as noise
+        \item Reject below 0.59: 1\% of clean DS1 windows
+      \end{tight}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \head{SNR gain at 0\,dB input (dB)}
+      \footnotesize
+      \begin{tabular}{@{}lrr@{}}
+        \toprule
+        \textbf{Noise} & \textbf{Band-pass} & \textbf{Autoencoder} \\
+        \midrule
+        Baseline wander & \textbf{12.4} & 9.8 \\
+        Electrode motion & 1.6 & \textbf{7.2} \\
+        Muscle artefact & 4.8 & \textbf{9.0} \\
+        \bottomrule
+      \end{tabular}\par
+      \vspace{0.4em}
+      \aside{Test patients, second half of the noise recordings.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------------------------
+\begin{frame}{Experiment 1: cleaning and rejecting windows}
+  Recorded noise added to 30\% of the windows, at 0 or 6\,dB. The complete system ran four times; only the Signal Monitoring policy changed.
+  \vspace{0.6em}
+
+  \centering\small
+  \begin{tabular}{@{}lcccc@{}}
+    \toprule
+    & \multicolumn{3}{c}{\textbf{Noisy windows}} & \textbf{Clean windows} \\
+    \cmidrule(lr){2-4}\cmidrule(l){5-5}
+    \textbf{Policy} & \textbf{V F1} & \textbf{False V per hour} & \textbf{Not labelled} & \textbf{V F1} \\
+    \midrule
+    band-pass only & 0.908 & 30.1 & 1.6\% & 0.937 \\
+    autoencoder always & \textbf{0.938} & 14.3 & \textbf{1.1\%} & 0.949 \\
+    first design: quality gate & 0.841 & 18.1 & 8.1\% & \textbf{0.950} \\
+    used: autoencoder, then check & 0.932 & \textbf{13.6} & 1.6\% & 0.946 \\
+    \bottomrule
+  \end{tabular}\par
+  \vspace{0.7em}
+  \raggedright
+  \begin{tight}
+    \item The quality gate rejected windows with real V beats: V recall 0.911 $\to$ 0.768
+    \item Now every window is cleaned and judged after cleaning
+  \end{tight}
+\end{frame}
+
+% ------------------------------------------------------------------------------------
+\by{Adrien-Jeno Lorincz}
+\begin{frame}{Twin Calibration and the deviation score}
+  \begin{columns}[T]
+    \begin{column}{0.47\textwidth}
+      \begin{tight}
+        \item First 5 minutes: fit the 15 parameters, gain and offset to the median beat, by least squares, without labels
+        \item Error to the patient's median beat: \textbf{0.032\,mV}; population twin 0.181\,mV
+        \item Median score: N 1.07, V 6.09
+        \item AUROC against N: V 0.98, S 0.60
+        \item As a classifier feature: V F1 \textbf{0.879 $\to$ 0.956}, gain 95\% CI [0.022, 0.205], bootstrap over patients
+      \end{tight}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \includegraphics[width=\textwidth]{s4_twin}\par
+      \vspace{0.3em}
+      \aside{S beats are not helped: they differ in timing, not shape.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------------------------
+\by{Mihai Moldovan}
+\begin{frame}{Arrhythmia Detection}
+  \begin{columns}[T]
+    \begin{column}{0.47\textwidth}
+      \begin{tight}
+        \item Gradient-boosted trees, class-weighted; 53 features, plus the twin's score once calibrated
+        \item Each beat relative to the same patient, from earlier beats only:
+        \begin{tight}
+          \item RR over the usual RR (mean of the last 2 min)
+          \item shape minus the usual beat (median of the last 50 beats not early)
+          \item irregularity of the last 40 RR intervals
+        \end{tight}
+        \item Abstain (``?'') if the top probability is below $\tau = 0.8$
+      \end{tight}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \head{Leave-one-patient-out, DS1}
+      \small
+      \begin{tabular}{@{}lccc@{}}
+        \toprule
+        \textbf{Features} & \textbf{S F1} & \textbf{V F1} & \textbf{Macro} \\
+        \midrule
+        absolute & 0.202 & 0.699 & 0.464 \\
+        relative to patient & \textbf{0.682} & \textbf{0.880} & \textbf{0.637} \\
+        \bottomrule
+      \end{tabular}\par
+      \vspace{0.6em}
+      \head{Alerts}
+      \aside{run of 3 or more V: urgent\\ couplet, bigeminy: review\\ isolated V: info}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------------------------
+\begin{frame}{Experiment 2: abstaining on uncertain beats}
+  \begin{columns}[T]
+    \begin{column}{0.55\textwidth}
+      \includegraphics[width=\textwidth]{s6_abstention}
+    \end{column}
+    \begin{column}{0.41\textwidth}
+      \head{$\tau = 0.8$ vs.\ never abstaining}
+      \begin{tight}
+        \item False V alarms: 14.3 $\to$ \textbf{10.3 per hour} ($-28\%$)
+        \item V precision: 0.952 $\to$ 0.965
+        \item 0.8\% of beats labelled ``?''; 54\% of them would have been wrong
+        \item Cost: 40 of 3005 detected V beats; S F1 0.25 $\to$ 0.22
+      \end{tight}
+    \end{column}
+  \end{columns}
+  \vspace{0.5em}
+  \aside{0.6 and 0.8 were fixed in advance; the choice between them was made on the test patients.}
+\end{frame}
+
+% ------------------------------------------------------------------------------------
+\begin{frame}{Physiological Prediction and Experiment 3: a Transformer}
+  \begin{columns}[T]
+    \begin{column}{0.41\textwidth}
+      \begin{tight}
+        \item Ridge autoregression on the last 20 RR intervals, relative to their mean; history restarts after a gap
+        \item Heart rate of the next minute: error 2.9\,bpm (repeating the last value: 3.1)
+        \item Alerts: review below 50 or above 100\,bpm, urgent below 40 or above 130\,bpm
+      \end{tight}
+    \end{column}
+    \begin{column}{0.55\textwidth}
+      \head{RR forecast error, ms}
+      \footnotesize
+      \begin{tabular}{@{}lccc@{}}
+        \toprule
+        \textbf{Target} & \textbf{Last value} & \textbf{Ridge} & \textbf{Transformer} \\
+        \midrule
+        next RR & 113.0 & 87.4 & \textbf{85.6} $\pm$ 1.1 \\
+        mean of next 10 & 37.5 & \textbf{35.5} & 35.9 $\pm$ 0.3 \\
+        \bottomrule
+      \end{tabular}\par
+      \vspace{0.5em}
+      \aside{Transformer encoder: 2 layers, 4 heads, 17\,858 parameters, 3 seeds. Gain within the spread across seeds: the agent keeps ridge.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------------------------
+\by{Adrien-Jeno Lorincz}
+\begin{frame}{Experiment 4: refitting the twin after a change}
+  \begin{columns}[T]
+    \begin{column}{0.44\textwidth}
+      \begin{tight}
+        \item CUSUM over normal beats scoring above $1+K$; refit on the last minute of confident N beats when it passes $H$ ($K=0.5$, $H=40$, chosen on DS1)
+        \item Test: T wave inverted gradually from minute 10 to 25, in all 21 test patients
+      \end{tight}
+      \vspace{0.3em}
+      \small
+      \begin{tabular}{@{}lcc@{}}
+        \toprule
+        \textbf{Policy} & \textbf{N scores $>$ 3} & \textbf{Refits} \\
+        \midrule
+        none & 8.7\% & 0 \\
+        every 10 min & 4.7\% & 2.00 \\
+        on drift & \textbf{3.8\%} & 0.90 \\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \includegraphics[width=\textwidth]{s6_drift_agent}\par
+      \vspace{0.3em}
+      \aside{Record 113. Refits per recording. First drift refit: median 545\,s after the change began.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------------------------
+\begin{frame}{Clinical Recommendation}
+  \begin{columns}[T]
+    \begin{column}{0.47\textwidth}
+      \head{Priority}
+      \begin{tight}
+        \item \textbf{urgent}: any urgent alert (V run, heart rate outside 40--130\,bpm)
+        \item \textbf{review}: a review alert; V $\geq$ 10\% of labelled beats; ``?'' $\geq$ 10\%; rejected signal $\geq$ 20\%
+        \item \textbf{routine}: none of these
+      \end{tight}
+      \vspace{0.2em}
+      \aside{Reasons are written into the report and the log.}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \head{Language-model summary, optional}
+      \begin{tight}
+        \item Written from the report's facts, never the ECG
+        \item Withheld if it omits the priority or adds a number not in the report
+        \item The facts are always shown below it
+        \item Local model (Ollama) or the Anthropic API; with the API the facts leave the machine
+      \end{tight}
+      \vspace{0.2em}
+      \aside{A wearable-data LLM agent answered 84\% of numerical questions correctly \cite{merrill2026transforming}. The check misses non-numeric errors.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------------------------
+\by{Mihai Moldovan}
+\begin{frame}{Complete system on the test patients}
+  \centering
+  \begin{tabular}{@{}lccccc@{}}
+    \toprule
+    & \textbf{N} & \textbf{S} & \textbf{V} & \textbf{F} & \textbf{Macro} \\
+    \midrule
+    F1 & 0.974 & 0.219 & 0.945 & 0.587 & 0.681 \\
+    \bottomrule
+  \end{tabular}\par
+  \vspace{0.3em}
+  \aside{21 patients, 47\,534 beats, 10.6 hours. ``?'' and beats in rejected windows count as wrong (1.6\% of beats).}\par
+  \vspace{0.8em}
+  \raggedright
+  \begin{columns}[T]
+    \begin{column}{0.47\textwidth}
+      \begin{tight}
+        \item Reports: 9 urgent, 8 review, 4 routine
+        \item False V alarms: 10.3 per hour
+        \item Runtime: 10.6\,h of ECG in 3\,min on one CPU (Intel i5-12600KF), about 200$\times$ real time
+      \end{tight}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{tight}
+        \item Weakest class: S
+        \item Record 232 holds 1381 of the 1781 test S beats; they come in runs between long pauses and are labelled N
+      \end{tight}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------------------------
+\by{Marc Grec}
+\begin{frame}{Fairness}
+  \centering\small
+  \begin{tabular}{@{}lccccc@{}}
+    \toprule
+    \textbf{Group} & \textbf{Patients} & \textbf{V F1} & \textbf{S F1} & \textbf{N labelled N} & \textbf{Not labelled} \\
+    \midrule
+    all & 21 & 0.945 & 0.219 & 98.6\% & 1.6\% \\
+    men & 10 & 0.958 & 0.545 & 99.3\% & 1.2\% \\
+    women & 11 & 0.867 & 0.180 & 97.9\% & 2.0\% \\
+    under 65 & 9 & 0.956 & 0.621 & 99.5\% & 1.0\% \\
+    65 or older & 10 & 0.925 & 0.177 & 97.5\% & 2.3\% \\
+    \bottomrule
+  \end{tabular}\par
+  \vspace{0.7em}
+  \raggedright
+  \begin{tight}
+    \item Gaps come from single recordings: 231 (bundle branch block, 74 normal beats labelled V) and 232 (most S beats)
+    \item Without 231: V F1 0.954 for women, 0.963 for 65 or older
+    \item Ten patients per group can neither show nor rule out a bias
+  \end{tight}
+\end{frame}
+
+% ------------------------------------------------------------------------------------
+\begin{frame}{Agency and accountability}
+  \begin{columns}[T]
+    \begin{column}{0.47\textwidth}
+      \head{Agency}
+      \begin{tight}
+        \item The only output is a report for a clinician; no agent acts on the patient or contacts anyone
+        \item Each agent decides alone within named thresholds: usable window, refit, beat label or ``?'', forecast alert, priority
+        \item Agents limit each other: rejected windows are skipped; the twin learns only from beats labelled N with $p \geq 0.9$
+        \item Fixed order, no planner, no retrieval, no external tools
+      \end{tight}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \head{Accountability}
+      \begin{tight}
+        \item The clinician answers for clinical decisions; the team for system behaviour and its documented limits
+        \item Record: decision log, alerts, report with reasons
+        \item Contest: trace an alert to its agent, window and beats
+        \item Clinician corrections fed back to the twin: planned, not built
+      \end{tight}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------------------------
+\by{Marc Grec \quad Mihai Moldovan \quad Adrien-Jeno Lorincz}
+\begin{frame}{SWOT}
+  \scriptsize
+  \begin{columns}[T]
+    \begin{column}{0.47\textwidth}
+      \head{Strengths}
+      \begin{tight}
+        \item Patient-specific twin: V F1 0.88 $\to$ 0.96
+        \item Every decision logged with a reason
+        \item Abstains instead of guessing; graded alerts
+        \item Evaluated on unseen patients only
+        \item About 200$\times$ real time on one CPU
+      \end{tight}
+      \head{Opportunities}
+      \begin{tight}
+        \item Clinician-confirmed labels for each patient's first minutes
+        \item Wearable datasets with demographic data
+        \item Twin parameters as readable markers (QRS width)
+        \item Clinician corrections fed back to the twin
+      \end{tight}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \head{Weaknesses}
+      \begin{tight}
+        \item S beats: F1 0.22 in the complete system
+        \item Beat positions from the annotations; no QRS detector
+        \item One hospital database (1975--79), one Holter lead
+        \item Abstention threshold chosen on the test patients
+      \end{tight}
+      \head{Threats}
+      \begin{tight}
+        \item A report without S findings read as ``no S beats''
+        \item Alarm fatigue: 10.3 false V alarms per hour
+        \item Real wearable noise differs from the added recorded noise
+        \item Clinical use needs validation as medical-device software
+        \item Cloud language model: the report's facts leave the machine
+      \end{tight}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------------------------
+\begin{frame}{Demo}
+  {\ttfamily\small python -m ui\_dash.app \quad http://127.0.0.1:8050/?demo}\par
+  \vspace{0.6em}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \includegraphics[width=\textwidth]{review}\par
+      \vspace{0.3em}
+      \textbf{Review}\\
+      \aside{One recording as a Holter report: priority, summary, heart rate by window, events, strip with every beat's label.}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \includegraphics[width=\textwidth]{demo}\par
+      \vspace{0.3em}
+      \textbf{Demo}\\
+      \aside{The agents step by step on one window; the recording replayed at 5, 10 or 20 times real time.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------------------------
+\by{}
+\begin{frame}{References}
+  \scriptsize
+  \bibliographystyle{plain}
+  \bibliography{../references}
+\end{frame}
+
+\end{document}
