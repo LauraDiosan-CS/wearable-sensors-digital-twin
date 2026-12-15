@@ -140,20 +140,27 @@ class ClinicalAgent(Agent):
         text = self._template(report)
         if self.llm is None:
             return text
-        problem: str | None
-        try:
-            answer = self.llm(LLM_INSTRUCTIONS, text).strip()
-        except Exception as error:  # server not running, model missing, timeout, ...
-            problem = f"the LLM failed ({type(error).__name__})"
-        else:
-            problem = self._check(answer, text, report)
-            if problem is None:
-                if state is not None:
-                    state.decide(self.name, "text", "LLM summary added; it passed the checks")
-                return f"{SUMMARY_LABEL}\n{answer}\n\nFacts:\n{text}"
+        answer, problem = self.summarise(report)
+        if answer is not None:
+            if state is not None:
+                state.decide(self.name, "text", "LLM summary added; it passed the checks")
+            return f"{SUMMARY_LABEL}\n{answer}\n\nFacts:\n{text}"
         if state is not None:
             state.decide(self.name, "text", f"facts only, no summary: {problem}")
         return text
+
+    def summarise(self, report: Report) -> tuple[str, None] | tuple[None, str]:
+        """The LLM's summary of the report if it passes the checks, or None and why it cannot be shown."""
+        if self.llm is None:
+            return None, "no language model is configured"
+        text = self._template(report)
+        try:
+            answer = self.llm(LLM_INSTRUCTIONS, text).strip()
+        except Exception as error:  # server not running, model missing, no API key, timeout, ...
+            detail = str(error).splitlines()[0][:100] if str(error) else ""
+            return None, f"the LLM failed ({type(error).__name__}{': ' + detail if detail else ''})"
+        problem = self._check(answer, text, report)
+        return (answer, None) if problem is None else (None, problem)
 
     @staticmethod
     def _check(answer: str, text: str, report: Report) -> str | None:
