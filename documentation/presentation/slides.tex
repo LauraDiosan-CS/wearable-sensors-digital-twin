@@ -86,10 +86,6 @@
       \node[anchor=south, inner sep=0, text=beat\c, font=\footnotesize\bfseries]
         at ($(strip.north west)!\x!(strip.north east) + (0,0.12)$) {\c};
   \end{tikzpicture}\par
-  \vspace{0.15cm}
-  {\scriptsize\textcolor{beatN}{\textbf{N} normal}\quad \textcolor{beatS}{\textbf{S} supraventricular}\quad
-   \textcolor{beatV}{\textbf{V} ventricular}\quad \textcolor{beatF}{\textbf{F} fusion}\hfill
-   {\color{ink3}\tiny\ttfamily MIT-BIH record 208, lead MLII, 7 s, cardiologists' labels}}
   \vspace*{0.35cm}
 \end{frame}
 
@@ -141,6 +137,29 @@
 \end{frame}
 
 % ------------------------------------------------------------------------------------
+\begin{frame}{Architecture}
+  \centering\includegraphics[width=0.72\textwidth]{diagram}\par
+  \vspace{0.2em}
+  \raggedright
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{tight}
+        \item Recording replayed in 10\,s windows, in time order
+        \item Fixed order; a rejected window skips the three middle agents
+      \end{tight}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{tight}
+        \item Each agent writes only its own fields of a shared state
+        \item Agents never see the cardiologists' labels
+      \end{tight}
+    \end{column}
+  \end{columns}
+  Every decision is logged with its reason, e.g.\ record 212, minute 19:\\
+  {\ttfamily\scriptsize twin, recalibrate: drift, CUSUM 47.3 > 40; refitted on the median of 75 confident normal beats from the last 60 s}
+\end{frame}
+
+% ------------------------------------------------------------------------------------
 \by{Marc Grec}
 \begin{frame}{Data}
   \begin{tight}
@@ -181,31 +200,6 @@
 \end{frame}
 
 % ------------------------------------------------------------------------------------
-\by{Adrien-Jeno Lorincz}
-\begin{frame}{Architecture}
-  \centering\includegraphics[width=0.72\textwidth]{diagram}\par
-  \vspace{0.2em}
-  \raggedright
-  \begin{columns}[T]
-    \begin{column}{0.48\textwidth}
-      \begin{tight}
-        \item Recording replayed in 10\,s windows, in time order
-        \item Fixed order; a rejected window skips the three middle agents
-      \end{tight}
-    \end{column}
-    \begin{column}{0.48\textwidth}
-      \begin{tight}
-        \item Each agent writes only its own fields of a shared state
-        \item Agents never see the cardiologists' labels
-      \end{tight}
-    \end{column}
-  \end{columns}
-  Every decision is logged with its reason, e.g.\ record 212, minute 19:\\
-  {\ttfamily\scriptsize twin, recalibrate: drift, CUSUM 41.3 > 40; refitted on the median of 75 confident normal beats from the last 60 s}
-\end{frame}
-
-% ------------------------------------------------------------------------------------
-\by{Marc Grec}
 \begin{frame}{Signal Monitoring}
   \begin{columns}[T]
     \begin{column}{0.47\textwidth}
@@ -266,17 +260,71 @@
   \begin{columns}[T]
     \begin{column}{0.47\textwidth}
       \begin{tight}
-        \item First 5 minutes: fit the 15 parameters, gain and offset to the median beat, by least squares, without labels
-        \item Error to the patient's median beat: \textbf{0.032\,mV}; population twin 0.181\,mV
-        \item Median score: N 1.07, V 6.09
-        \item AUROC against N: V 0.98, S 0.60
-        \item As a classifier feature: V F1 \textbf{0.879 $\to$ 0.956}, gain 95\% CI [0.022, 0.205], bootstrap over patients
+        \item First 5 minutes: fit the twin to the patient's median beat, without labels
+        \item Fits the patient about 6$\times$ better than an average twin
+        \item Deviation score: about \textbf{1} for normal beats, \textbf{6} for ventricular beats
+        \item In our first classifier it raised V F1 from \textbf{0.88 to 0.96}
       \end{tight}
     \end{column}
     \begin{column}{0.49\textwidth}
       \includegraphics[width=\textwidth]{s4_twin}\par
       \vspace{0.3em}
-      \aside{S beats are not helped: they differ in timing, not shape.}
+      \aside{S beats score like normal ones: they differ in timing, not shape.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------------------------
+\begin{frame}{Experiment 4: refitting the twin after a change}
+  \begin{columns}[T]
+    \begin{column}{0.44\textwidth}
+      \begin{tight}
+        \item CUSUM over normal beats scoring above $1+K$; refit on the last minute of confident N beats when it passes $H$ ($K=0.5$, $H=40$, chosen on DS1)
+        \item Test: T wave inverted gradually from minute 10 to 25, in all 21 test patients
+      \end{tight}
+      \vspace{0.3em}
+      \small
+      \begin{tabular}{@{}lcc@{}}
+        \toprule
+        \textbf{Policy} & \textbf{N scores $>$ 3} & \textbf{Refits} \\
+        \midrule
+        none & 8.7\% & 0 \\
+        every 10 min & 4.7\% & 2.00 \\
+        on drift & \textbf{3.8\%} & 0.90 \\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \includegraphics[width=\textwidth]{s6_drift_agent}\par
+      \vspace{0.3em}
+      \aside{Record 113. Refits per recording. First drift refit: median 545\,s after the change began.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------------------------
+\begin{frame}{Clinical Recommendation}
+  \begin{columns}[T]
+    \begin{column}{0.47\textwidth}
+      \head{Priority}
+      \begin{tight}
+        \item \textbf{urgent}: any urgent alert (V run, heart rate outside 40--130\,bpm)
+        \item \textbf{review}: a review alert; V $\geq$ 10\% of labelled beats; ``?'' $\geq$ 10\%; rejected signal $\geq$ 20\%
+        \item \textbf{routine}: none of these
+      \end{tight}
+      \vspace{0.2em}
+      \aside{Reasons are written into the report and the log.}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \head{Language-model summary, optional}
+      \begin{tight}
+        \item Written from the report's facts, never the ECG
+        \item Withheld if it omits the priority or adds a number not in the report
+        \item The facts are always shown below it
+        \item Local model (Ollama) or the Anthropic API; with the API the facts leave the machine
+      \end{tight}
+      \vspace{0.2em}
+      \aside{A wearable-data LLM agent answered 84\% of numerical questions correctly \cite{merrill2026transforming}. The check misses non-numeric errors.}
     \end{column}
   \end{columns}
 \end{frame}
@@ -363,63 +411,6 @@
 \end{frame}
 
 % ------------------------------------------------------------------------------------
-\by{Adrien-Jeno Lorincz}
-\begin{frame}{Experiment 4: refitting the twin after a change}
-  \begin{columns}[T]
-    \begin{column}{0.44\textwidth}
-      \begin{tight}
-        \item CUSUM over normal beats scoring above $1+K$; refit on the last minute of confident N beats when it passes $H$ ($K=0.5$, $H=40$, chosen on DS1)
-        \item Test: T wave inverted gradually from minute 10 to 25, in all 21 test patients
-      \end{tight}
-      \vspace{0.3em}
-      \small
-      \begin{tabular}{@{}lcc@{}}
-        \toprule
-        \textbf{Policy} & \textbf{N scores $>$ 3} & \textbf{Refits} \\
-        \midrule
-        none & 8.7\% & 0 \\
-        every 10 min & 4.7\% & 2.00 \\
-        on drift & \textbf{3.8\%} & 0.90 \\
-        \bottomrule
-      \end{tabular}
-    \end{column}
-    \begin{column}{0.52\textwidth}
-      \includegraphics[width=\textwidth]{s6_drift_agent}\par
-      \vspace{0.3em}
-      \aside{Record 113. Refits per recording. First drift refit: median 545\,s after the change began.}
-    \end{column}
-  \end{columns}
-\end{frame}
-
-% ------------------------------------------------------------------------------------
-\begin{frame}{Clinical Recommendation}
-  \begin{columns}[T]
-    \begin{column}{0.47\textwidth}
-      \head{Priority}
-      \begin{tight}
-        \item \textbf{urgent}: any urgent alert (V run, heart rate outside 40--130\,bpm)
-        \item \textbf{review}: a review alert; V $\geq$ 10\% of labelled beats; ``?'' $\geq$ 10\%; rejected signal $\geq$ 20\%
-        \item \textbf{routine}: none of these
-      \end{tight}
-      \vspace{0.2em}
-      \aside{Reasons are written into the report and the log.}
-    \end{column}
-    \begin{column}{0.47\textwidth}
-      \head{Language-model summary, optional}
-      \begin{tight}
-        \item Written from the report's facts, never the ECG
-        \item Withheld if it omits the priority or adds a number not in the report
-        \item The facts are always shown below it
-        \item Local model (Ollama) or the Anthropic API; with the API the facts leave the machine
-      \end{tight}
-      \vspace{0.2em}
-      \aside{A wearable-data LLM agent answered 84\% of numerical questions correctly \cite{merrill2026transforming}. The check misses non-numeric errors.}
-    \end{column}
-  \end{columns}
-\end{frame}
-
-% ------------------------------------------------------------------------------------
-\by{Mihai Moldovan}
 \begin{frame}{Complete system on the test patients}
   \centering
   \begin{tabular}{@{}lccccc@{}}
