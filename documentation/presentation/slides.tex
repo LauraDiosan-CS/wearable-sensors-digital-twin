@@ -155,8 +155,6 @@
       \end{tight}
     \end{column}
   \end{columns}
-  Every decision is logged with its reason, e.g.\ record 212, minute 19:\\
-  {\ttfamily\scriptsize twin, recalibrate: drift, CUSUM 47.3 > 40; refitted on the median of 75 confident normal beats from the last 60 s}
 \end{frame}
 
 % ------------------------------------------------------------------------------------
@@ -200,58 +198,32 @@
 \end{frame}
 
 % ------------------------------------------------------------------------------------
-\begin{frame}{Signal Monitoring}
+\begin{frame}{Signal Monitoring and Experiment 1}
   \begin{columns}[T]
-    \begin{column}{0.47\textwidth}
+    \begin{column}{0.44\textwidth}
       \begin{tight}
-        \item Band-pass 0.5--40\,Hz, then a convolutional denoising autoencoder \cite{chiang2019noise} on 1.4\,s segments
-        \item Trained on DS1 with the first half of each noise recording, SNR $-6$ to 18\,dB
-        \item Quality: share of beats matching one of two beat templates (correlation $> 0.8$); two templates so bigeminy is not scored as noise
-        \item Reject below 0.59: 1\% of clean DS1 windows
+        \item Band-pass filter, then a denoising autoencoder \cite{chiang2019noise}, on every window
+        \item Quality: share of beats matching one of two beat templates (two, so bigeminy is not taken for noise)
+        \item Quality below 0.59: window rejected, Twin, Detection and Prediction skip it
       \end{tight}
     \end{column}
-    \begin{column}{0.49\textwidth}
-      \head{SNR gain at 0\,dB input (dB)}
+    \begin{column}{0.52\textwidth}
+      \head{Experiment 1: noise on 30\% of windows}
       \footnotesize
-      \begin{tabular}{@{}lrr@{}}
+      \begin{tabular}{@{}lcc@{}}
         \toprule
-        \textbf{Noise} & \textbf{Band-pass} & \textbf{Autoencoder} \\
+        \textbf{Policy} & \textbf{V F1} & \textbf{False V per hour} \\
         \midrule
-        Baseline wander & \textbf{12.4} & 9.8 \\
-        Electrode motion & 1.6 & \textbf{7.2} \\
-        Muscle artefact & 4.8 & \textbf{9.0} \\
+        band-pass only & 0.908 & 30.1 \\
+        autoencoder always & \textbf{0.938} & 14.3 \\
+        first design: quality gate & 0.841 & 18.1 \\
+        used: autoencoder, then check & 0.932 & \textbf{13.6} \\
         \bottomrule
       \end{tabular}\par
       \vspace{0.4em}
-      \aside{Test patients, second half of the noise recordings.}
+      \aside{Noisy windows of the test patients. The quality gate rejected windows with real V beats.}
     \end{column}
   \end{columns}
-\end{frame}
-
-% ------------------------------------------------------------------------------------
-\begin{frame}{Experiment 1: cleaning and rejecting windows}
-  Recorded noise added to 30\% of the windows, at 0 or 6\,dB. The complete system ran four times; only the Signal Monitoring policy changed.
-  \vspace{0.6em}
-
-  \centering\small
-  \begin{tabular}{@{}lcccc@{}}
-    \toprule
-    & \multicolumn{3}{c}{\textbf{Noisy windows}} & \textbf{Clean windows} \\
-    \cmidrule(lr){2-4}\cmidrule(l){5-5}
-    \textbf{Policy} & \textbf{V F1} & \textbf{False V per hour} & \textbf{Not labelled} & \textbf{V F1} \\
-    \midrule
-    band-pass only & 0.908 & 30.1 & 1.6\% & 0.937 \\
-    autoencoder always & \textbf{0.938} & 14.3 & \textbf{1.1\%} & 0.949 \\
-    first design: quality gate & 0.841 & 18.1 & 8.1\% & \textbf{0.950} \\
-    used: autoencoder, then check & 0.932 & \textbf{13.6} & 1.6\% & 0.946 \\
-    \bottomrule
-  \end{tabular}\par
-  \vspace{0.7em}
-  \raggedright
-  \begin{tight}
-    \item The quality gate rejected windows with real V beats: V recall 0.911 $\to$ 0.768
-    \item Now every window is cleaned and judged after cleaning
-  \end{tight}
 \end{frame}
 
 % ------------------------------------------------------------------------------------
@@ -269,7 +241,6 @@
     \begin{column}{0.49\textwidth}
       \includegraphics[width=\textwidth]{s4_twin}\par
       \vspace{0.3em}
-      \aside{S beats score like normal ones: they differ in timing, not shape.}
     \end{column}
   \end{columns}
 \end{frame}
@@ -384,30 +355,13 @@
 \end{frame}
 
 % ------------------------------------------------------------------------------------
-\begin{frame}{Physiological Prediction and Experiment 3: a Transformer}
-  \begin{columns}[T]
-    \begin{column}{0.41\textwidth}
-      \begin{tight}
-        \item Ridge autoregression on the last 20 RR intervals, relative to their mean; history restarts after a gap
-        \item Heart rate of the next minute: error 2.9\,bpm (repeating the last value: 3.1)
-        \item Alerts: review below 50 or above 100\,bpm, urgent below 40 or above 130\,bpm
-      \end{tight}
-    \end{column}
-    \begin{column}{0.55\textwidth}
-      \head{RR forecast error, ms}
-      \footnotesize
-      \begin{tabular}{@{}lccc@{}}
-        \toprule
-        \textbf{Target} & \textbf{Last value} & \textbf{Ridge} & \textbf{Transformer} \\
-        \midrule
-        next RR & 113.0 & 87.4 & \textbf{85.6} $\pm$ 1.1 \\
-        mean of next 10 & 37.5 & \textbf{35.5} & 35.9 $\pm$ 0.3 \\
-        \bottomrule
-      \end{tabular}\par
-      \vspace{0.5em}
-      \aside{Transformer encoder: 2 layers, 4 heads, 17\,858 parameters, 3 seeds. Gain within the spread across seeds: the agent keeps ridge.}
-    \end{column}
-  \end{columns}
+\begin{frame}{Physiological Prediction and Experiment 3}
+  \begin{tight}
+    \item Ridge autoregression on the last 20 RR intervals; the history restarts after a gap
+    \item Heart rate of the next minute: error 2.9\,bpm (repeating the last value: 3.1\,bpm)
+    \item Alerts: review below 50 or above 100\,bpm, urgent below 40 or above 130\,bpm
+    \item Experiment 3: a small Transformer did no better (its gain was within the spread between seeds), so the agent keeps ridge
+  \end{tight}
 \end{frame}
 
 % ------------------------------------------------------------------------------------
@@ -443,47 +397,37 @@
 
 % ------------------------------------------------------------------------------------
 \by{Marc Grec}
-\begin{frame}{Fairness}
-  \centering\small
-  \begin{tabular}{@{}lccccc@{}}
-    \toprule
-    \textbf{Group} & \textbf{Patients} & \textbf{V F1} & \textbf{S F1} & \textbf{N labelled N} & \textbf{Not labelled} \\
-    \midrule
-    all & 21 & 0.945 & 0.219 & 98.6\% & 1.6\% \\
-    men & 10 & 0.958 & 0.545 & 99.3\% & 1.2\% \\
-    women & 11 & 0.867 & 0.180 & 97.9\% & 2.0\% \\
-    under 65 & 9 & 0.956 & 0.621 & 99.5\% & 1.0\% \\
-    65 or older & 10 & 0.925 & 0.177 & 97.5\% & 2.3\% \\
-    \bottomrule
-  \end{tabular}\par
-  \vspace{0.7em}
-  \raggedright
-  \begin{tight}
-    \item Gaps come from single recordings: 231 (bundle branch block, 74 normal beats labelled V) and 232 (most S beats)
-    \item Without 231: V F1 0.954 for women, 0.963 for 65 or older
-    \item Ten patients per group can neither show nor rule out a bias
-  \end{tight}
-\end{frame}
-
-% ------------------------------------------------------------------------------------
-\begin{frame}{Agency and accountability}
+\begin{frame}{Governance}
   \begin{columns}[T]
     \begin{column}{0.47\textwidth}
-      \head{Agency}
+      \head{Fairness}
+      {\small
+      \begin{tabular}{@{}lcc@{}}
+        \toprule
+        \textbf{Group} & \textbf{V F1} & \textbf{S F1} \\
+        \midrule
+        men & 0.958 & 0.545 \\
+        women & 0.867 & 0.180 \\
+        under 65 & 0.956 & 0.621 \\
+        65 or older & 0.925 & 0.177 \\
+        \bottomrule
+      \end{tabular}\par}
+      \vspace{0.4em}
       \begin{tight}
-        \item The only output is a report for a clinician; no agent acts on the patient or contacts anyone
-        \item Each agent decides alone within named thresholds: usable window, refit, beat label or ``?'', forecast alert, priority
-        \item Agents limit each other: rejected windows are skipped; the twin learns only from beats labelled N with $p \geq 0.9$
-        \item Fixed order, no planner, no retrieval, no external tools
+        \item Gaps come from single recordings (231, 232)
+        \item Ten patients per group can neither show nor rule out a bias
       \end{tight}
     \end{column}
     \begin{column}{0.47\textwidth}
+      \head{Agency}
+      \begin{tight}
+        \item The only output is a report for a clinician; no agent acts on the patient
+        \item Each agent decides within named thresholds, in a fixed order, with no external tools
+      \end{tight}
       \head{Accountability}
       \begin{tight}
-        \item The clinician answers for clinical decisions; the team for system behaviour and its documented limits
-        \item Record: decision log, alerts, report with reasons
-        \item Contest: trace an alert to its agent, window and beats
-        \item Clinician corrections fed back to the twin: planned, not built
+        \item The clinician decides; the team answers for the system and its limits
+        \item Every alert traces back to its agent, window and beats
       \end{tight}
     \end{column}
   \end{columns}
@@ -492,40 +436,30 @@
 % ------------------------------------------------------------------------------------
 \by{Marc Grec \quad Mihai Moldovan \quad Adrien-Jeno Lorincz}
 \begin{frame}{SWOT}
-  \scriptsize
+  \small
   \begin{columns}[T]
     \begin{column}{0.47\textwidth}
       \head{Strengths}
       \begin{tight}
-        \item Patient-specific twin: V F1 0.88 $\to$ 0.96
         \item Every decision logged with a reason
-        \item Abstains instead of guessing; graded alerts
-        \item Evaluated on unseen patients only
-        \item About 200$\times$ real time on one CPU
+        \item Abstains instead of guessing
+        \item Tested only on unseen patients
       \end{tight}
       \head{Opportunities}
       \begin{tight}
-        \item Clinician-confirmed labels for each patient's first minutes
-        \item Wearable datasets with demographic data
-        \item Twin parameters as readable markers (QRS width)
-        \item Clinician corrections fed back to the twin
+        \item Test on real wearable recordings
       \end{tight}
     \end{column}
     \begin{column}{0.47\textwidth}
       \head{Weaknesses}
       \begin{tight}
-        \item S beats: F1 0.22 in the complete system
-        \item Beat positions from the annotations; no QRS detector
-        \item One hospital database (1975--79), one Holter lead
-        \item Abstention threshold chosen on the test patients
+        \item Misses most supraventricular beats
+        \item Old hospital Holter data, not a wearable
+        \item The twin no longer improves detection
       \end{tight}
       \head{Threats}
       \begin{tight}
-        \item A report without S findings read as ``no S beats''
-        \item Alarm fatigue: 10.3 false V alarms per hour
-        \item Real wearable noise differs from the added recorded noise
-        \item Clinical use needs validation as medical-device software
-        \item Cloud language model: the report's facts leave the machine
+        \item Not validated for clinical use
       \end{tight}
     \end{column}
   \end{columns}
