@@ -1,10 +1,10 @@
 \section{Pipeline}
 \label{section:pipeline}
 
-Figure~\ref{fig:graphicalAbstract} shows how the agents connect. Each agent currently has a simple version that is evaluated on its own (Table~\ref{tab:pipeline}). Connecting the agents and generating the clinical report are left for future work.
+Figure~\ref{fig:graphicalAbstract} shows how the agents connect. This chapter evaluates the methods behind each agent on their own (Table~\ref{tab:pipeline}). Chapter~\ref{chapter:agentic} connects them into agents that run together and adds the clinical report.
 
 \begin{table}[H]
-\caption{Current version of each agent.}
+\caption{The method behind each agent, evaluated in this chapter.}
 \label{tab:pipeline}
 \centering
 \small
@@ -17,7 +17,7 @@ Signal Monitoring & band-pass filter vs.\ convolutional denoising autoencoder & 
 Arrhythmia Detection & gradient-boosted trees on RR and shape features vs.\ a 1-D CNN & \texttt{classify.py} \\
 Physiological Prediction & last value (persistence) vs.\ a linear autoregressive model & \texttt{forecast.py} \\
 Twin Calibration & McSharry model fitted to the patient's first 5 minutes & \texttt{twin.py} \\
-Clinical Recommendation & future work & -- \\
+Clinical Recommendation & explicit priority rules and a fixed report (Section~\ref{section:twinClinical}) & \texttt{agents/clinical.py} \\
 \bottomrule
 \end{tabularx}
 \end{table}
