@@ -91,47 +91,25 @@
 
 % ------------------------------------------------------------------------------------
 \by{Adrien-Jeno Lorincz}
-\begin{frame}{Problem}
+\begin{frame}{Problem and idea}
   \begin{columns}[T]
-    \begin{column}{0.5\textwidth}
-      Wearables record a single-lead ECG all day. Three obstacles:
+    \begin{column}{0.47\textwidth}
+      \small
+      \head{Problem}
       \begin{tight}
-        \item \textbf{Noise}: motion, electrode contact
-        \item \textbf{Volume}: far more signal than a clinician can read
-        \item \textbf{Patients differ}: a model trained on others makes more mistakes on a new patient \cite{dechazal2004automatic}
+        \item Wearables record a single-lead ECG all day: noisy, too much to read, and every patient differs \cite{dechazal2004automatic}
+        \item Goal: label every beat, forecast the heart rate, and write a report with a priority for a clinician; no diagnosis
+      \end{tight}
+      \head{Idea}
+      \begin{tight}
+        \item A model of this patient's heartbeat \cite{mcsharry2003dynamical}, fitted to their own normal beats
+        \item A new beat that differs from it gets a high deviation score
       \end{tight}
     \end{column}
-    \begin{column}{0.44\textwidth}
-      \head{Input}
-      noisy single-lead ECG, $\tilde x(t) = x(t) + \eta(t)$
-      \head{Output}
-      \begin{tight}
-        \item a label for every beat: N, S, V, F
-        \item a heart-rate forecast
-        \item a report with a priority, for a clinician
-      \end{tight}
-      \vspace{0.3em}
-      \aside{No diagnosis. The clinician decides.}
-    \end{column}
-  \end{columns}
-\end{frame}
-
-% ------------------------------------------------------------------------------------
-\begin{frame}{Idea: a model of this patient's heartbeat}
-  \begin{columns}[T]
-    \begin{column}{0.44\textwidth}
-      \begin{tight}
-        \item McSharry ECG model \cite{mcsharry2003dynamical}: five waves (P, Q, R, S, T), each with a position, height and width: 15 parameters $\vartheta_p$
-        \item Fitted to the patient's own normal beats
-        \item Deviation score of a new beat: $d_k = \lVert b_k - \hat b_k \rVert$, scaled so a typical beat scores about 1
-        \item Five agents share the twin and one patient state
-      \end{tight}
-    \end{column}
-    \begin{column}{0.52\textwidth}
+    \begin{column}{0.49\textwidth}
       \includegraphics[width=\textwidth]{s4_eda_patients}\par
       \vspace{0.3em}
-      \aside{Normal beat vs.\ the same patient's typical beat: \textbf{0.058\,mV}.\\
-      Typical beats of two patients: \textbf{0.252\,mV}.}
+      \aside{Two patients' typical beats differ about 4$\times$ more than one patient's beats from each other.}
     \end{column}
   \end{columns}
 \end{frame}
@@ -160,13 +138,21 @@
 % ------------------------------------------------------------------------------------
 \by{Marc Grec}
 \begin{frame}{Data}
-  \begin{tight}
-    \item MIT-BIH Arrhythmia \cite{moody2001impact}: 48 half-hour recordings, 47 subjects, 360\,Hz, lead MLII, every beat labelled by cardiologists
-    \item MIT-BIH Noise Stress Test \cite{moody1984noise}: baseline wander, muscle artefact, electrode motion
-    \item Split by patient \cite{dechazal2004automatic}: paced recordings out; record 202 dropped (same subject as 201)
-  \end{tight}
+  \begin{columns}[T]
+    \begin{column}{0.45\textwidth}
+      \small
+      \begin{tight}
+        \item MIT-BIH Arrhythmia \cite{moody2001impact}: 48 half-hour recordings, every beat labelled by cardiologists; noise from the Noise Stress Test \cite{moody1984noise}
+        \item Split by patient \cite{dechazal2004automatic}
+        \item V beats look different; S beats look almost normal but come early
+      \end{tight}
+    \end{column}
+    \begin{column}{0.51\textwidth}
+      \includegraphics[width=\textwidth]{s4_eda_beats}
+    \end{column}
+  \end{columns}
   \vspace{0.6em}
-  \centering\small
+  \centering\footnotesize
   \begin{tabular}{@{}lrrrrrr@{}}
     \toprule
     & \textbf{N} & \textbf{S} & \textbf{V} & \textbf{F} & \textbf{Q} & \textbf{Total} \\
@@ -175,26 +161,8 @@
     Test (DS2, 21 patients) & 42\,159 & 1\,781 & 3\,200 & 387 & 7 & 47\,534 \\
     \bottomrule
   \end{tabular}\par
-  \vspace{0.6em}
+  \vspace{0.4em}
   \raggedright\aside{Every result in this talk is on the 21 test patients, never seen in training, unless marked DS1.}
-\end{frame}
-
-% ------------------------------------------------------------------------------------
-\begin{frame}{What the data show}
-  \begin{columns}[T]
-    \begin{column}{0.6\textwidth}
-      \includegraphics[width=\textwidth]{s4_eda_beats}
-    \end{column}
-    \begin{column}{0.36\textwidth}
-      \includegraphics[width=\textwidth]{s4_eda_rr}
-    \end{column}
-  \end{columns}
-  \vspace{0.5em}
-  \begin{tight}
-    \item About 90\% of beats are normal: results are given per class, not as accuracy
-    \item V beats: wide, deformed QRS. S beats: almost normal shape
-    \item S beats come early: preceding RR is 82\% of the local mean (V 73\%, N 100\%)
-  \end{tight}
 \end{frame}
 
 % ------------------------------------------------------------------------------------
@@ -259,16 +227,16 @@
         \toprule
         \textbf{Policy} & \textbf{N scores $>$ 3} & \textbf{Refits} \\
         \midrule
-        none & 8.7\% & 0 \\
-        every 10 min & 4.7\% & 2.00 \\
-        on drift & \textbf{3.8\%} & 0.90 \\
+        none & 8.1\% & 0 \\
+        every 10 min & 4.5\% & 2.00 \\
+        on drift & \textbf{4.2\%} & 1.38 \\
         \bottomrule
       \end{tabular}
     \end{column}
     \begin{column}{0.52\textwidth}
       \includegraphics[width=\textwidth]{s6_drift_agent}\par
       \vspace{0.3em}
-      \aside{Record 113. Refits per recording. First drift refit: median 545\,s after the change began.}
+      \aside{Record 113. Refits per recording. First drift refit: median 430\,s after the change began.}
     \end{column}
   \end{columns}
 \end{frame}
@@ -302,56 +270,24 @@
 
 % ------------------------------------------------------------------------------------
 \by{Mihai Moldovan}
-\begin{frame}{Arrhythmia Detection}
+\begin{frame}{Arrhythmia Detection and Experiment 2}
   \begin{columns}[T]
-    \begin{column}{0.47\textwidth}
-      \begin{tight}
-        \item Gradient-boosted trees, class-weighted; 53 features, plus the twin's score once calibrated
-        \item Each beat relative to the same patient, from earlier beats only:
-        \begin{tight}
-          \item RR over the usual RR (mean of the last 2 min)
-          \item shape minus the usual beat (median of the last 50 beats not early)
-          \item irregularity of the last 40 RR intervals
-        \end{tight}
-        \item Abstain (``?'') if the top probability is below $\tau = 0.8$
-      \end{tight}
-    \end{column}
-    \begin{column}{0.49\textwidth}
-      \head{Leave-one-patient-out, DS1}
+    \begin{column}{0.45\textwidth}
       \small
-      \begin{tabular}{@{}lccc@{}}
-        \toprule
-        \textbf{Features} & \textbf{S F1} & \textbf{V F1} & \textbf{Macro} \\
-        \midrule
-        absolute & 0.202 & 0.699 & 0.464 \\
-        relative to patient & \textbf{0.682} & \textbf{0.880} & \textbf{0.637} \\
-        \bottomrule
-      \end{tabular}\par
-      \vspace{0.6em}
-      \head{Alerts}
-      \aside{run of 3 or more V: urgent\\ couplet, bigeminy: review\\ isolated V: info}
-    \end{column}
-  \end{columns}
-\end{frame}
-
-% ------------------------------------------------------------------------------------
-\begin{frame}{Experiment 2: abstaining on uncertain beats}
-  \begin{columns}[T]
-    \begin{column}{0.55\textwidth}
-      \includegraphics[width=\textwidth]{s6_abstention}
-    \end{column}
-    \begin{column}{0.41\textwidth}
-      \head{$\tau = 0.8$ vs.\ never abstaining}
       \begin{tight}
-        \item False V alarms: 14.3 $\to$ \textbf{10.3 per hour} ($-28\%$)
-        \item V precision: 0.952 $\to$ 0.965
-        \item 0.8\% of beats labelled ``?''; 54\% of them would have been wrong
-        \item Cost: 40 of 3005 detected V beats; S F1 0.25 $\to$ 0.22
+        \item Gradient-boosted trees on 53 features
+        \item Each beat compared with the same patient's recent beats: usual RR, usual beat shape, irregularity
+        \item Training patients, leave one out: S F1 0.20 $\to$ 0.68
+        \item Alerts: a run of 3 or more V is urgent; a couplet or bigeminy needs review
       \end{tight}
     \end{column}
+    \begin{column}{0.51\textwidth}
+      \head{Experiment 2: abstain (``?'') below 0.8}
+      \includegraphics[width=\textwidth]{s6_abstention}\par
+      \vspace{0.2em}
+      \aside{False V alarms 14.3 $\to$ 10.3 per hour ($-28\%$); 0.8\% of beats labelled ``?''.}
+    \end{column}
   \end{columns}
-  \vspace{0.5em}
-  \aside{0.6 and 0.8 were fixed in advance; the choice between them was made on the test patients.}
 \end{frame}
 
 % ------------------------------------------------------------------------------------
